@@ -1,3 +1,5 @@
+import BackupPanel from "./BackupPanel";
+import { backupStatus } from "./actions";
 import { requireAdminContext } from "@/lib/admin/authorization";
 import { getRuntimeDiagnostics } from "@/lib/runtime/environment";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -25,6 +27,7 @@ export default async function System() {
       <p className="my-5 text-sm text-slate-400">
         此處僅檢查設定與統計連線，不會寄信或執行交易。
       </p>
+      <BackupPanel {...await backupStatus()} now={Date.now()} />
       <dl>
         {services.map(([label, val]) => (
           <div

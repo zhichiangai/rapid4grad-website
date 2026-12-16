@@ -1,3 +1,4 @@
+import { PGlite } from "@electric-sql/pglite";
 import { chromium } from "@playwright/test";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
@@ -37,6 +38,22 @@ async function run() {
     expires_at: Math.floor(Date.now() / 1000) + 3600,
     token_type: "bearer",
   });
+  const snapshots = new Map<string, Blob>();
+  const history: import("../lib/admin/backups").Run[] = [];
+  async function save(at = new Date()) {
+    const key = String(history.length + 1);
+    snapshots.set(key, await db.dumpDataDir());
+    history.unshift({
+      id: key,
+      at: at.toISOString(),
+      source: "",
+      state: "success",
+    });
+  }
+  if (tools) {
+    await save(new Date(Date.now() - 86400000));
+    await save();
+  }
   const server = createServer(async (req, res) => {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("access-control-allow-headers", "*");
@@ -87,6 +104,37 @@ async function run() {
     const adminDemo = req.headers.authorization === "Bearer local.admin.qa";
     const send = (v: unknown) => res.end(JSON.stringify(v));
     try {
+      if (
+        tools &&
+        req.headers.authorization === "Bearer local-service" &&
+        !req.headers.origin
+      ) {
+        if (path === "runs") return send(history);
+        if (path === "dispatches") {
+          const source = b.inputs.source;
+          if (!source) {
+            await save();
+            return send({ message: "本機備份完成" });
+          }
+          const blob = snapshots.get(source);
+          if (!blob) throw Error("missing snapshot");
+          const copy = new PGlite({ loadDataDir: blob });
+          try {
+            await copy.query("select count(*) from public.profiles");
+            history.unshift({
+              id: String(history.length + 1),
+              at: new Date().toISOString(),
+              source,
+              state: "success",
+            });
+          } finally {
+            await copy.close();
+          }
+          return send({
+            message: "已在獨立資料庫還原並驗證 #" + source + "，副本已清除。",
+          });
+        }
+      }
       if (
         path === "research_events" &&
         req.headers.authorization === "Bearer local-service"
@@ -561,9 +609,9 @@ async function run() {
         );
         await p.setViewportSize({ width: 1440, height: 960 });
         await go("/dashboard");
-        assert.equal((await p.goto(origin+"/admin"))?.status(),403);
-        await p.getByRole("link",{name:"回研究工作台 →"}).click();
-        await p.waitForURL(origin+"/dashboard");
+        assert.equal((await p.goto(origin + "/admin"))?.status(), 403);
+        await p.getByRole("link", { name: "回研究工作台 →" }).click();
+        await p.waitForURL(origin + "/dashboard");
         await p.locator("h1").first().waitFor();
         for (const route of [
           "/professor/dashboard",
@@ -617,6 +665,19 @@ async function run() {
         ]) {
           await go("/admin/" + page);
           assert.ok(p.url().includes("/admin/" + page));
+          if (page === "system") {
+            await click("還原備份版本");
+            await p.getByLabel("選擇備份日期").selectOption({ index: 1 });
+            await p.getByRole("radio").check();
+            await p
+              .getByRole("textbox")
+              .fill(await p.locator("fieldset strong").innerText());
+            await click("確認隔離還原");
+            await p.getByText(/已在獨立資料庫還原並驗證 #1/).waitFor();
+            await click("立即備份");
+            await p.getByText("本機備份完成").waitFor();
+            console.log("PASS backup and isolated restore by date");
+          }
           assert.ok(
             !/Application error|Internal Server Error/.test(
               await p.locator("body").innerText(),
