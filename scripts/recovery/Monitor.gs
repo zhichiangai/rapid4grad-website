@@ -13,11 +13,15 @@ function checkRapidBackup(){
  const files=DriveApp.getFolderById(props.getProperty('FOLDER_ID')).getFiles()
  while(files.hasNext()){
  const f=files.next()
- if(/^rapid-ktfvscyxsdrcrbaemlbl-\d+\.dump\.gcm$/.test(f.getName())&&f.getSize()>28)
+ if(/^rapid-ktfvscyxsdrcrbaemlbl-\d+\.dump\.gcm$/.test(f.getName())&&f.getSize()>28&&f.getDescription()==="rapid-verified-v1:"+f.getId()+":"+f.getSize())
  last=Math.max(last,f.getDateCreated().getTime())
  }
  }catch(e){last=0}
- const stale=Date.now()-last>30*3600000
+ // Scheduled for 07:00 Taipei. A successful manual backup yesterday evening
+ // must not mask a missed overnight run.
+ const now=Date.now()
+ const midnight=Math.floor((now+8*3600000)/86400000)*86400000-8*3600000
+ const stale=last<midnight || last>now
  console.log(JSON.stringify({checked:new Date(),latest:last?new Date(last):null,stale}))
- if(stale)MailApp.sendEmail(props.getProperty('ALERT_TO'),'RAPID4GRAD 備份需檢查','超過 30 小時未見備份，或無法讀取資料夾。請查看 GitHub Actions 及 Drive。')
+ if(stale)MailApp.sendEmail(props.getProperty('ALERT_TO'),'RAPID4GRAD 備份需檢查','台北時間今日尚未見通過驗證的備份，或無法讀取資料夾。請查看 GitHub Actions 及 Drive。')
 }

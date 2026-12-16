@@ -127,7 +127,7 @@ async function main() {
           "Content-Type": "application/json",
           "X-Upload-Content-Length": String(encrypted.length),
         },
-        body: JSON.stringify({ name: version, parents: [folder] }),
+        body: JSON.stringify({ name: version + ".pending", parents: [folder] }),
       },
     );
     const location = new URL(init.headers.get("location"));
@@ -157,6 +157,27 @@ async function main() {
   check(!original || archive.equals(original));
   if (!source) {
     verifyArchive(archive);
+    stage = "Drive verification marker";
+    const description = "rapid-verified-v1:" + file.id + ":" + bytes.length;
+    const marked = await (
+      await http(
+        base +
+          "/drive/v3/files/" +
+          encodeURIComponent(file.id) +
+          "?fields=id,name,description,size",
+        {
+          method: "PATCH",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: version, description }),
+        },
+      )
+    ).json();
+    check(
+      marked.id === file.id &&
+        marked.name === version &&
+        marked.description === description &&
+        Number(marked.size) === bytes.length,
+    );
     console.log("Drive verified", id, bytes.length);
     return;
   }

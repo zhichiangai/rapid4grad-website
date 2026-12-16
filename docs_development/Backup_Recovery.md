@@ -11,7 +11,7 @@
 3. BACKUP_DB_URL 使用 rapid4grad-v2 官方連線頁的 PostgreSQL 直連或 Session pooler，使用 5432、postgres 資料庫與 URL 編碼密碼。PG_CA_PEM 設為可驗證該主機的完整信任鏈 PEM。BACKUP_KEY 為密碼管理器產生的 32 個隨機位元組，Base64 編碼。另保留離線復原副本，保留舊金鑰直到對應版本全部到期。沒有金鑰無法復原。
 4. 合併工作流程到 main 後，先手動執行一次，source 留空。確認 Google Drive 有加密檔及執行成功紀錄，再輸入該次 run ID 驗證隔離還原。台北每天 03:00 預定執行，可能延遲。檔名包含專案代號與 run ID。若執行失敗且檔案已存在，重跑只驗證同一份檔案。需要新快照時建立新工作。密文下載上限 540 MB，匯出上限 512 MiB，接近時改用串流分段。
 5. Vercel Production 設 BACKUP_ACTIONS_TOKEN，僅授予此 repo Actions 讀寫權，由網站伺服器使用，不能給 NEXT_PUBLIC。確認 RAPID_ENV=production。管理員重新整理可查看結果。預覽站刻意不開放正式操作。此流程不需管理員在瀏覽器輸入資料庫密碼。
-6. 另將 scripts/recovery/Monitor.gs 放進備份帳號的獨立 Apps Script，設定指令碼屬性 FOLDER_ID 和 ALERT_TO。確認收件者後執行 installRapidMonitor 一次授權。台北 07 時檢查檔案新鮮度，異常才寄信。監控只查檔案時間與大小，內容驗證由工作流程執行。未啟用自動刪除，定期檢查容量。未驗證備份與金鑰前不要清理歷史版本。
+6. 另將 scripts/recovery/Monitor.gs 放進備份帳號的獨立 Apps Script，設定指令碼屬性 FOLDER_ID 和 ALERT_TO。確認收件者後執行 installRapidMonitor 一次授權。台北 07 時檢查檔案新鮮度，異常才寄信。上傳時使用 .pending 暫名。工作流程回下載、解密並檢查封存目錄後才更名，寫入包含檔案 ID 與大小的驗證標記。監控核對台北當日檔案時間、標記及大小。這項檢查不能識別後續等長內容竄改，還原時會再驗證密文。未啟用自動刪除，定期檢查容量。未驗證備份與金鑰前不要清理歷史版本。
 
 ## 還原範圍
 
