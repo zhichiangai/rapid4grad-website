@@ -25,11 +25,9 @@ function success(message: string): MeetingActionState {
   return { status: "success", message };
 }
 
-function revalidateMeetingPaths(labId?: string | null) {
+function revalidateMeetingPaths() {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/meetings");
-  revalidatePath("/professor/dashboard");
-  if (labId) revalidatePath(`/professor/labs/${labId}/meetings`);
 }
 
 export async function createMeeting(_previousState: MeetingActionState = initialState, formData: FormData): Promise<MeetingActionState> {
@@ -42,27 +40,15 @@ export async function createMeeting(_previousState: MeetingActionState = initial
 
   const supabase = context.supabase;
   const meetingContext = text(formData, "meeting_context", 16) ?? "personal";
-  let labId = text(formData, "lab_id", 80);
-  let studentUserId = text(formData, "student_user_id", 80);
-  if (context.profile.role === "student") {
-    const capabilities = await resolveStudentCapabilities(supabase, context.user.id);
-    if (meetingContext === "lab") {
-      if (!capabilities.lab.canCreateLabMeeting || !capabilities.lab.labId) return failure("目前無法建立 Lab Meeting；你仍可建立私人研究紀錄。");
-      labId = capabilities.lab.labId;
-    } else if (meetingContext !== "personal") {
-      return failure("請選擇 Meeting 類型。");
-    } else {
-      labId = null;
-    }
-    studentUserId = context.user.id;
-  }
-  if (!studentUserId || (context.profile.role !== "student" && !labId)) return failure("目前沒有可安排 Meeting 的研究室。");
+  if (meetingContext !== "personal" || context.profile.role !== "student") return failure("只開放學生安排私人討論。");
+  const labId=null;
+  const studentUserId = context.user.id;
   const { error } = await (supabase as unknown as SupabaseClient).from("meetings").insert({ lab_id: labId, student_user_id: studentUserId, meeting_at: meetingAt.toISOString(), status: "scheduled", created_by: context.user.id });
   if (error) {
     console.error("[meetings] create failed", { operation: "create", code: error.code });
     return failure();
   }
-  revalidateMeetingPaths(labId);
+  revalidateMeetingPaths();
   return success("✓ Meeting 已安排");
 }
 
@@ -77,7 +63,8 @@ export async function updateMeeting(_previousState: MeetingActionState = initial
   const currentResult = await supabase.from("meetings").select("id,lab_id,student_user_id,meeting_at,status,created_by,updated_at").eq("id", meetingId).maybeSingle();
   const meeting = currentResult.data as { id: string; lab_id: string | null; student_user_id: string; meeting_at: string; status: string; created_by: string; updated_at: string } | null;
   if (currentResult.error || !meeting || meeting.updated_at !== expectedUpdatedAt) return failure("這筆 Meeting 已被其他人更新，請重新整理後再試。");
-  if (context.profile.role === "student") {
+  if(context.profile.role !== "student" || meeting.lab_id) return failure("只能更新自己的私人討論。");
+  {
     if (meeting.student_user_id !== context.user.id || meeting.created_by !== context.user.id) return failure("目前無法修改這筆 Meeting，請重新整理後再試。");
     if (meeting.lab_id) {
       const capabilities = await resolveStudentCapabilities(supabase, context.user.id);
@@ -116,7 +103,7 @@ export async function updateMeeting(_previousState: MeetingActionState = initial
     console.error("[meetings] update failed", { operation: intent, code: updateResult.error?.code });
     return failure(updateResult.error?.code === "PGRST116" ? "這筆 Meeting 已被其他人更新，請重新整理後再試。" : "目前無法修改這筆 Meeting，請重新整理後再試。");
   }
-  revalidateMeetingPaths(meeting.lab_id ?? undefined);
+  revalidateMeetingPaths();
   const messages: Record<string, string> = { complete: "✓ Meeting 紀錄已完成", edit: "✓ Meeting 紀錄已更新", reschedule: "✓ Meeting 時間已更新", cancel: "✓ Meeting 已取消" };
   return success(messages[intent] ?? "✓ Meeting 已更新");
 }

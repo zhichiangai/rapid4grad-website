@@ -21,18 +21,16 @@ function value(formData: FormData, key: string, max: number) {
 function failure(message = "儲存失敗，請稍後再試。"): MeetingActionState { return { status: "error", message }; }
 function success(message: string): MeetingActionState { return { status: "success", message }; }
 function validDueDate(valueToCheck: string | null) { return valueToCheck === null || valueToCheck === "" || DATE_PATTERN.test(valueToCheck); }
-function revalidateActionPaths(labId?: string | null) {
+function revalidateActionPaths() {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/actions");
   revalidatePath("/dashboard/meetings");
-  revalidatePath("/professor/dashboard");
-  if (labId) revalidatePath(`/professor/labs/${labId}/meetings`);
 }
 
 export async function createMeetingAction(_previousState: MeetingActionState = initialState, formData: FormData): Promise<MeetingActionState> {
   void _previousState;
   const context = await requireActiveUser("/dashboard/actions");
-  if (context.profile.role !== "student" && context.profile.role !== "professor") return failure("目前無法建立這項 Action，請重新整理後再試。");
+  if (context.profile.role !== "student") return failure("目前無法建立這項 Action，請重新整理後再試。");
   const meetingId = value(formData, "meeting_id", 80);
   const title = value(formData, "title", TITLE_MAX);
   const dueDate = value(formData, "due_date", 20);
@@ -67,7 +65,7 @@ export async function createMeetingAction(_previousState: MeetingActionState = i
     console.error("[meeting-actions] create failed", { operation: "create", code: result.error?.code });
     return failure(result.error?.code === "42501" ? "目前無法建立這項 Action，請重新整理後再試。" : undefined);
   }
-  revalidateActionPaths(meeting.lab_id);
+  revalidateActionPaths();
   return success(context.profile.role === "student" ? "✓ 下一步已建立" : "✓ Meeting Action 已建立");
 }
 
@@ -106,7 +104,7 @@ export async function updateMeetingAction(_previousState: MeetingActionState = i
     console.error("[meeting-actions] update failed", { operation: intent, actionId, code: result.error?.code });
     return failure(result.error?.code === "42501" ? "目前無法修改這項 Action，請重新整理後再試。" : undefined);
   }
-  revalidateActionPaths(current.lab_id);
+  revalidateActionPaths();
   const messages: Record<string, string> = { start: "✓ 已開始進行", todo: "✓ 已設為待完成", done: "✓ Action 已完成", edit: "✓ Action 已更新", cancel: "✓ Action 已取消" };
   return success(messages[intent] ?? "✓ Action 已更新");
 }

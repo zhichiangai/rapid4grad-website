@@ -221,10 +221,10 @@ async function loadAuditHistory(
       return { ok: true, jobs: [] };
     }
 
-    const documentIds = [...new Set(jobs.map((job) => job.document_id))];
+    const documentIds = [...new Set(jobs.map((job) => job.document_id).filter(Boolean))];
     const jobIds = jobs.map((job) => job.id);
     const [documentsResponse, resultsResponse] = await Promise.all([
-      supabase
+      documentIds.length === 0 ? {data: [] as AuditDocumentRow[],error:null} : supabase
         .from("student_documents")
         .select("id,original_filename,document_type")
         .in("id", documentIds)
@@ -332,7 +332,7 @@ export default async function AiAuditHistoryPage({
               href="/dashboard/ai-audit"
               className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-5 py-3 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/15"
             >
-              回 PDF AI 稽核
+              回 AI 防電審查
             </Link>
             <Link
               href="/dashboard"
@@ -361,7 +361,7 @@ export default async function AiAuditHistoryPage({
                 AI AUDIT HISTORY
               </p>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight">
-                PDF 稽核歷史紀錄
+                審查歷史紀錄
               </h1>
               <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-400">
                 最近 20 筆稽核紀錄會依時間排序。你可以快速掃描文件、模式、模型與風險等級，再打開單筆結果閱讀完整教授提問清單。
@@ -372,7 +372,7 @@ export default async function AiAuditHistoryPage({
                 href="/dashboard/ai-audit"
                 className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-400/10"
               >
-                回 PDF AI 稽核
+                回 AI 防電審查
               </Link>
             </div>
           </div>
@@ -388,7 +388,7 @@ export default async function AiAuditHistoryPage({
                 還沒有任何 AI 稽核歷史
               </h2>
               <p className="mt-4 text-sm leading-7 text-slate-400">
-                先到 PDF AI 稽核頁面上傳你的論文或簡報 PDF，完成一次稽核後，這裡就會出現可回看的紀錄與完整結果。
+                先到 AI 防電審查頁面上傳你的論文或簡報 PDF，完成一次稽核後，這裡就會出現可回看的紀錄與完整結果。
               </p>
               <Link
                 href="/dashboard/ai-audit"
@@ -439,7 +439,7 @@ export default async function AiAuditHistoryPage({
                               className="block rounded-2xl px-1 py-1 outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300/60"
                             >
                               <p className="max-w-[18rem] truncate font-medium text-white">
-                                {job.student_documents?.original_filename ?? "未知檔案"}
+                                {job.student_documents?.original_filename ?? "文字草稿或已移除的文件"}
                               </p>
                             </Link>
                           </td>
@@ -491,7 +491,7 @@ export default async function AiAuditHistoryPage({
                       Selected Audit
                     </p>
                     <h2 className="text-2xl font-semibold tracking-tight text-white">
-                      {selectedJob.student_documents?.original_filename ?? "未知檔案"}
+                      {selectedJob.student_documents?.original_filename ?? "文字草稿或已移除的文件"}
                     </h2>
                     <div className="flex flex-wrap gap-2">
                       <span

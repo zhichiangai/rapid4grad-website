@@ -1,16 +1,8 @@
+import {EmbeddedAlert} from "@/components/home/EmbeddedAlert";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {GeistSans as geistSans} from "geist/font/sans";
+import {GeistMono as geistMono} from "geist/font/mono";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -57,7 +49,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-Hant" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><EmbeddedAlert/>{children}</body>
     </html>
   );
 }

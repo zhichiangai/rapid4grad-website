@@ -9,7 +9,7 @@ function readMigration(filename: string): string {
       new URL(`../supabase/migrations_legacy/${filename}`, import.meta.url),
     ),
     "utf8",
-  );
+  ).replace(/\r\n/g,"\n");
 }
 
 const auditRlsMigration = readMigration(

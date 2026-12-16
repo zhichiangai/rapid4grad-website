@@ -2,10 +2,10 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireActiveUser } from "@/lib/auth/authorization";
-import { createV2AdminClient } from "@/lib/supabase/server";
-import type { MeetingMode, MeetingRecord, MeetingStatus } from "@/lib/meetings/meeting-domain";
+
+import type { MeetingRecord } from "@/lib/meetings/meeting-domain";
 import { loadActionsForMeetings } from "@/lib/meeting-actions/action-data";
-import type { MeetingActionRecord } from "@/lib/meeting-actions/action-domain";
+
 import { resolveStudentCapabilities } from "@/lib/student/capabilities";
 
 type DbClient = SupabaseClient;
@@ -14,25 +14,6 @@ type RawMeeting = Omit<MeetingRecord, "lab_name" | "student_name" | "student_ema
 
 function asDbClient(client: unknown) {
   return client as DbClient;
-}
-
-function subscriptionMode(subscription: { status: string; current_period_end: string; grace_ends_at?: string | null } | null): MeetingMode {
-  if (!subscription) return "none";
-  const now = Date.now();
-  const active = ["active", "trialing"].includes(subscription.status) && new Date(subscription.current_period_end).getTime() > now;
-  const grace = subscription.status === "past_due" && subscription.grace_ends_at && new Date(subscription.grace_ends_at).getTime() > now;
-  return active || grace ? "functional" : "read_only";
-}
-
-export async function getMeetingMode(supabase: DbClient, labId: string) {
-  const { data } = await supabase
-    .from("subscriptions")
-    .select("status,current_period_end,grace_ends_at")
-    .eq("lab_id", labId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return subscriptionMode(data);
 }
 
 async function enrichMeetings(supabase: DbClient, rows: RawMeeting[]) {
@@ -64,43 +45,9 @@ export async function loadStudentMeetings() {
   const activeLab = capabilities.lab.labId
     ? { lab_id: capabilities.lab.labId, labs: { id: capabilities.lab.labId, name: capabilities.lab.labName ?? "研究 Lab", status: "active" } }
     : null;
-  const { data, error } = await supabase.from("meetings").select("id,lab_id,student_user_id,meeting_at,status,summary,decisions,next_meeting_at,created_by,created_at,updated_at").eq("student_user_id", context.user.id).order("meeting_at", { ascending: false }).returns<RawMeeting[]>();
+  const { data, error } = await supabase.from("meetings").select("id,lab_id,student_user_id,meeting_at,status,summary,decisions,next_meeting_at,created_by,created_at,updated_at").eq("student_user_id", context.user.id).is("lab_id",null).order("meeting_at", { ascending: false }).returns<RawMeeting[]>();
   if (error) console.error("[meetings] student read failed", { code: error.code });
   const meetings = await enrichMeetings(supabase, data ?? []);
   const actions = await loadActionsForMeetings(supabase, meetings);
   return { context, meetings, actions, activeLab, mode: capabilities.lab.mode };
-}
-
-export async function loadProfessorLabMeetings(labId: string) {
-  const context = await requireActiveUser(`/professor/labs/${labId}/meetings`);
-  if (context.profile.role !== "professor") return { context, authorized: false as const, meetings: [], actions: [] as MeetingActionRecord[], students: [], lab: null, mode: "none" as MeetingMode };
-  const supabase = asDbClient(context.supabase);
-  const { data: lab } = await supabase.from("labs").select("id,name,status,owner_professor_id").eq("id", labId).maybeSingle();
-  if (!lab) return { context, authorized: false as const, meetings: [], actions: [] as MeetingActionRecord[], students: [], lab: null, mode: "none" as MeetingMode };
-  const isOwner = lab.owner_professor_id === context.user.id;
-  const { data: viewerMembership } = !isOwner ? await supabase.from("lab_memberships").select("role,status").eq("lab_id", labId).eq("user_id", context.user.id).eq("status", "active").in("role", ["professor", "assistant"]).maybeSingle() : { data: true };
-  if (!isOwner && !viewerMembership) return { context, authorized: false as const, meetings: [], actions: [] as MeetingActionRecord[], students: [], lab: null, mode: "none" as MeetingMode };
-  const metadataClient = createV2AdminClient();
-  const [meetingsResult, studentMemberships] = await Promise.all([
-    supabase.from("meetings").select("id,lab_id,student_user_id,meeting_at,status,summary,decisions,next_meeting_at,created_by,created_at,updated_at").eq("lab_id", labId).order("meeting_at", { ascending: true }).returns<RawMeeting[]>(),
-    metadataClient.from("lab_memberships").select("user_id").eq("lab_id", labId).eq("role", "student").eq("status", "active"),
-  ]);
-  if (meetingsResult.error) console.error("[meetings] supervisor read failed", { code: meetingsResult.error.code });
-  const studentIds = (studentMemberships.data ?? []).map((row: { user_id: string }) => row.user_id);
-  const { data: profiles } = studentIds.length ? await metadataClient.from("profiles").select("id,email,full_name,degree,research_area").in("id", studentIds) : { data: [] };
-  const meetings = await enrichMeetings(supabase, meetingsResult.data ?? []);
-  const actions = await loadActionsForMeetings(supabase, meetings);
-  return {
-    context,
-    authorized: true as const,
-    lab: lab as { id: string; name: string; status: string; owner_professor_id: string },
-    meetings,
-    actions,
-    students: (profiles ?? []).map((profile: { id: string; email: string; full_name: string | null; degree: string | null; research_area: string | null }) => ({ id: profile.id, name: profile.full_name ?? profile.email, email: profile.email, degree: profile.degree, researchArea: profile.research_area })),
-    mode: lab.status === "active" ? await getMeetingMode(createV2AdminClient(), labId) : "read_only",
-  };
-}
-
-export function isMeetingStatus(value: string): value is MeetingStatus {
-  return ["scheduled", "completed", "canceled"].includes(value);
 }

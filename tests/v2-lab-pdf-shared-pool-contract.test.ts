@@ -66,7 +66,7 @@ test("AI route is owner-only and uses server Base64 PDF multimodal input", () =>
   assert.match(auditRoute, /bytes\.toString\("base64"\)/);
   assert.match(auditRoute, /type: "file"/);
   assert.match(auditRoute, /mediaType: "application\/pdf"/);
-  assert.match(auditRoute, /reserveLabPdfAuditJob/);
+  assert.match(auditRoute, /reservePersonalAudit/);
   assert.doesNotMatch(auditRoute, /canAccessDocument|\["professor", "assistant"\]/);
   assert.doesNotMatch(auditRoute, /signedUrl|publicUrl|ai_usage_credits/);
 });
@@ -86,10 +86,10 @@ test("stream completion waits for settlement and failures await refunds", () => 
 
 test("signed upload and completion validate actual private PDF metadata", () => {
   assert.match(uploadRoute, /getActiveApiUser\(\)/);
-  assert.match(uploadRoute, /getLabPdfAuditEligibility/);
+  assert.match(uploadRoute, /getPersonalEligibility/);
   assert.match(uploadRoute, /createV2AdminClient\(\)/);
   assert.match(uploadRoute, /createSignedUploadUrl/);
-  assert.match(completeRoute, /getLabPdfAuditEligibility/);
+  assert.match(completeRoute, /getPersonalEligibility/);
   assert.match(completeRoute, /\.list\(folderPath/);
   assert.match(completeRoute, /metadataMime === "application\/pdf"/);
   assert.match(completeRoute, /metadataSize === bytes\.length/);
@@ -118,11 +118,12 @@ test("direct authenticated Storage writes are disabled in favor of server-issued
   );
 });
 
-test("student page and sharing route use V2 Lab boundaries", () => {
-  assert.match(auditPage, /getLabPdfAuditEligibility/);
+test("sharing is retired but consent withdrawal remains available", () => {
+  assert.match(auditPage, /getPersonalEligibility/);
   assert.match(auditPage, /\.eq\("role", "student"\)/);
-  assert.match(auditPage, /Lab 共用額度/);
-  assert.match(shareRoute, /grant_audit_summary_consent/);
+  assert.match(auditPage, /個人剩餘額度/);
+  assert.doesNotMatch(auditRoute, /reserveLabPdfAuditJob/);
+  assert.doesNotMatch(shareRoute, /grant_audit_summary_consent/);assert.match(shareRoute,/SHARING_RETIRED/);
   assert.match(shareRoute, /revoke_audit_summary_consent/);
   assert.doesNotMatch(shareRoute, /audit_summary_shares"\)\.upsert/);
 });

@@ -1,3 +1,5 @@
+import { getPersonalEligibility, refundPersonalAudit, reservePersonalAudit, settlePersonalAudit } from "@/lib/ai/personal";
+import { hasReadablePdf, readable } from "@/lib/documents/readable";
 import { NextRequest, NextResponse } from "next/server";
 import { streamText } from "ai";
 import {
@@ -11,9 +13,7 @@ import {
   estimateCostCents,
   extractUsageTokens,
   LabPdfAuditServiceError,
-  refundLabPdfAuditJob,
-  reserveLabPdfAuditJob,
-  settleLabPdfAuditJob,
+
 } from "@/lib/ai/quota";
 import {
   assertValidDocumentId,
@@ -26,11 +26,12 @@ import { getActiveApiUser } from "@/lib/auth/authorization";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-const BODY_LIMIT_BYTES = 4096;
+const BODY_LIMIT_BYTES = 128 * 1024;
 const PDF_MAGIC = Buffer.from("%PDF-", "ascii");
 
 type AuditRequestBody = {
   documentId?: unknown;
+  draft?: unknown;
   provider?: unknown;
   auditType?: unknown;
   idempotencyKey?: unknown;
@@ -98,6 +99,9 @@ async function downloadOwnedPdfAsBase64(input: {
     );
   }
 
+  if (!await hasReadablePdf(bytes)) {
+    throw new LabPdfAuditServiceError("no_text","PDF 文字不足或無法解析，請改用貼上文字草稿。尚未扣點。",422);
+  }
   return bytes.toString("base64");
 }
 
@@ -117,7 +121,7 @@ async function persistCompletedAudit(input: {
     outputCostPer1k: input.outputCostPer1k,
   });
 
-  await settleLabPdfAuditJob(createV2AdminClient(), {
+  await settlePersonalAudit(createV2AdminClient(), {
     jobId: input.jobId,
     summary: parsed.summary,
     markdown: input.text,
@@ -135,13 +139,13 @@ async function refundReservedAudit(
   message: string,
 ) {
   try {
-    await refundLabPdfAuditJob(createV2AdminClient(), {
+    await refundPersonalAudit(createV2AdminClient(), {
       jobId,
       code,
       message,
     });
   } catch (error) {
-    console.error("[ai-audit] Shared credit refund failed", {
+    console.error("[ai-audit] Personal credit refund failed", {
       jobId,
       name: error instanceof Error ? error.name : "UnknownError",
     });
@@ -154,11 +158,14 @@ export async function POST(request: NextRequest) {
   if ("response" in auth) return auth.response;
   const { user } = auth.context;
 
+  const eligibility=await getPersonalEligibility(auth.context.supabase);
+  if (!eligibility.allowed) return jsonError(eligibility.reason ?? "需要購課權限。",403);
   const body = await parseBody(request);
+  const draft=typeof body?.draft==="string"?body.draft.trim():"";
+  const documentId=typeof body?.documentId==="string"?body.documentId:null;
   if (
     !body ||
-    typeof body.documentId !== "string" ||
-    !assertValidDocumentId(body.documentId) ||
+    (draft ? documentId !== null || !readable(draft) || draft.length>30000 : !documentId || !assertValidDocumentId(documentId)) ||
     !isAiAuditProvider(body.provider) ||
     !isAiAuditType(body.auditType) ||
     typeof body.idempotencyKey !== "string" ||
@@ -168,46 +175,57 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createV2AdminClient();
-  const { data: document, error: documentError } = await admin
-    .from("student_documents")
-    .select(
-      "id,user_id,storage_bucket,storage_path,original_filename,mime_type,file_size_bytes,upload_status",
-    )
-    .eq("id", body.documentId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  let pdfBase64="",filename="文字草稿";
+  if (documentId) {
+    const { data: document, error: documentError } = await admin
+      .from("student_documents")
+      .select(
+        "id,user_id,storage_bucket,storage_path,original_filename,mime_type,file_size_bytes,upload_status",
+      )
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .maybeSingle();
 
-  if (documentError) {
-    console.error("[ai-audit] Document lookup failed", {
-      code: documentError.code,
-    });
-    return jsonError("目前無法確認 PDF 文件，請稍後再試。", 503);
+    if (documentError) {
+      console.error("[ai-audit] Document lookup failed", {
+        code: documentError.code,
+      });
+      return jsonError("目前無法確認 PDF 文件，請稍後再試。", 503);
+    }
+
+    if (!document) {
+      return jsonError("找不到屬於你的 PDF 文件。", 404);
+    }
+
+    if (
+      document.storage_bucket !== STUDENT_DOCUMENTS_BUCKET ||
+      document.mime_type !== "application/pdf" ||
+      document.upload_status !== "ready"
+    ) {
+      return jsonError("這份文件尚未通過 private PDF 驗證。", 400);
+    }
+
+    filename=document.original_filename;
+    try {
+      pdfBase64=await downloadOwnedPdfAsBase64({storagePath:document.storage_path,expectedSize:document.file_size_bytes});
+    } catch(error){
+      if(error instanceof LabPdfAuditServiceError) return jsonError(error.message,error.status);
+      return jsonError("讀取失敗，尚未扣點。",503);
+    }
   }
-
-  if (!document) {
-    return jsonError("找不到屬於你的 PDF 文件。", 404);
-  }
-
-  if (
-    document.storage_bucket !== STUDENT_DOCUMENTS_BUCKET ||
-    document.mime_type !== "application/pdf" ||
-    document.upload_status !== "ready"
-  ) {
-    return jsonError("這份文件尚未通過 private PDF 驗證。", 400);
-  }
-
+  if(request.signal.aborted) return jsonError("已取消",499);
   const provider = getAiAuditProvider(body.provider);
   const inputPrompt = buildAuditUserInstruction({
     auditType: body.auditType,
-    filename: document.original_filename,
+    filename,
   });
 
   let jobId: string | null = null;
 
   try {
-    const reservation = await reserveLabPdfAuditJob(admin, {
+    const reservation = await reservePersonalAudit(admin, {
       userId: user.id,
-      documentId: document.id,
+      documentId,
       auditType: body.auditType,
       provider: body.provider,
       model: provider.model,
@@ -236,11 +254,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const pdfBase64 = await downloadOwnedPdfAsBase64({
-      storagePath: document.storage_path,
-      expectedSize: document.file_size_bytes,
-    });
-
     const modelAbortController = new AbortController();
     let streamOutcomeResolved = false;
     let resolveStreamOutcome: (outcome: StreamOutcome) => void = () => undefined;
@@ -254,6 +267,7 @@ export async function POST(request: NextRequest) {
     };
     const abortFromRequest = () => modelAbortController.abort("client_disconnected");
     request.signal.addEventListener("abort", abortFromRequest, { once: true });
+    if (request.signal.aborted) abortFromRequest();
 
     const result = streamText({
       model: provider.model,
@@ -263,13 +277,13 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: "user",
-          content: [
+          content: draft ? inputPrompt.replace("這份 PDF","這份文字草稿")+"\n\n"+draft : [
             { type: "text", text: inputPrompt },
             {
               type: "file",
               mediaType: "application/pdf",
               data: pdfBase64,
-              filename: document.original_filename,
+              filename,
             },
           ],
         },
@@ -313,7 +327,7 @@ export async function POST(request: NextRequest) {
 
           if (
             outcome.kind === "failed" ||
-            outcome.finishReason === "error" ||
+            outcome.finishReason !== "stop" ||
             !outcome.text.trim()
           ) {
             await refundReservedAudit(

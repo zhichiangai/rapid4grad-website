@@ -47,6 +47,8 @@ export function AuditStreamingPanel({
   previewMode = false,
   onPreviewFallback,
 }: AuditStreamingPanelProps) {
+  const [paste,setPaste]=useState(false);
+  const [draft,setDraft]=useState("");
   const router = useRouter();
   const abortControllerRef = useRef<AbortController | null>(null);
   const [selectedDocumentId, setSelectedDocumentId] = useState(
@@ -65,7 +67,7 @@ export function AuditStreamingPanel({
   async function handleAudit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!selectedDocumentId) {
+    if (!paste && !selectedDocumentId) {
       setMessage("請先上傳並選擇一份 PDF。");
       return;
     }
@@ -95,7 +97,7 @@ export function AuditStreamingPanel({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          documentId: selectedDocumentId,
+          ...(paste ? {draft} : {documentId:selectedDocumentId}),
           provider,
           auditType,
           idempotencyKey: crypto.randomUUID(),
@@ -133,13 +135,13 @@ export function AuditStreamingPanel({
 
       const finalText = decoder.decode();
       if (finalText) setStreamedText((current) => current + finalText);
-      setMessage("AI 稽核完成，結果與 Lab 共用額度已安全寫入資料庫。");
+      setMessage("AI 稽核完成，結果與 個人點數已安全寫入資料庫。");
       startTransition(() => router.refresh());
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        setMessage("已停止 AI 稽核，預留的 Lab 共用額度會自動退回。");
+        setMessage("已停止 AI 稽核，預留的 個人點數會自動退回。");
       } else {
-        setMessage("AI 稽核失敗且不會扣除額度。你可以先改用 Phase 1 fallback。");
+        setMessage("AI 稽核失敗且不會扣除額度。你可以先改用 改用 AI 指令。");
       }
     } finally {
       abortControllerRef.current = null;
@@ -157,14 +159,13 @@ export function AuditStreamingPanel({
         <div>
           <h2 className="text-2xl font-semibold">AI 學術漏洞稽核</h2>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">
-            選擇已上傳的 PDF、provider 與稽核模式後，RAPID 會在 server
-            端讀取 private PDF 並以 Base64 多模態格式交給模型。
+            選擇 PDF 或貼上文字草稿，再選擇模型與審查方式。
           </p>
         </div>
         {previewMode ? (
-          <button type="button" onClick={onPreviewFallback} className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-400/10">Phase 1 fallback</button>
+          <button type="button" onClick={onPreviewFallback} className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-400/10">改用 AI 指令</button>
         ) : (
-          <Link href="/dashboard/ai-command" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-400/10">Phase 1 fallback</Link>
+          <Link href="/dashboard/ai-command" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-400/10">改用 AI 指令</Link>
         )}
       </div>
 
@@ -175,7 +176,15 @@ export function AuditStreamingPanel({
       ) : null}
 
       <form onSubmit={handleAudit} className="mt-8 grid gap-5 lg:grid-cols-3">
-        <label className="block">
+        <div className="flex gap-5 lg:col-span-3">
+          {["已上傳 PDF","貼上文字草稿"].map((label,i)=><button type="button" key={label} disabled={isStreaming}
+            aria-pressed={paste===Boolean(i)} onClick={()=>setPaste(Boolean(i))}
+            className="border-b-2 border-transparent py-2 aria-pressed:border-cyan-300 aria-pressed:text-cyan-200">{label}</button>)}
+        </div>
+        {paste ? <label className="lg:col-span-3">文字草稿（至少 12 個文字或數字）
+          <textarea className="mt-3 block w-full rounded-xl bg-slate-900 p-4" rows={7} maxLength={30000}
+            disabled={isStreaming} value={draft} onChange={e=>setDraft(e.target.value)}/>
+        </label> : (        <label className="block">
           <span className="text-sm font-medium text-slate-200">PDF 文件</span>
           <select
             value={selectedDocumentId}
@@ -193,7 +202,7 @@ export function AuditStreamingPanel({
               ))
             )}
           </select>
-        </label>
+        </label>)}
 
         <label className="block">
           <span className="text-sm font-medium text-slate-200">AI Provider</span>
@@ -232,7 +241,7 @@ export function AuditStreamingPanel({
         <div className="flex flex-wrap gap-3 lg:col-span-3">
           <button
             type="submit"
-            disabled={!canAudit || !selectedDocument || isStreaming}
+            disabled={!canAudit || (paste ? !draft.trim() : !selectedDocument) || isStreaming}
             className="rounded-2xl bg-cyan-400 px-6 py-4 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-300"
           >
             {isStreaming ? "AI 稽核串流中..." : "開始 AI 稽核"}
@@ -271,7 +280,7 @@ export function AuditStreamingPanel({
         ) : (
           <p className="text-sm leading-7 text-slate-500">
             AI 稽核結果會即時串流顯示在這裡。若模型或額度失敗，請先使用
-            Phase 1 fallback 產生外部 AI 指令。
+            改用 AI 指令 產生外部 AI 指令。
           </p>
         )}
       </div>

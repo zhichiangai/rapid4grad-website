@@ -38,7 +38,7 @@ test("Weekly Check-in UI uses semantic radio groups and safe error messages", ()
   assert.match(form, /has-\[:checked\]:border-red/);
   assert.match(form, /has-\[:checked\]:border-blue/);
   assert.match(actions, /儲存失敗，請稍後再試/);
-  assert.match(navigation, /weekly-check-in/);
+  assert.doesNotMatch(navigation, /weekly-check-in/);
 });
 
 test("Dashboard exposes only the current weekly status and balanced core tools", () => {

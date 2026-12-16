@@ -69,6 +69,10 @@ function mapCheckoutRpcError(message: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.COURSE_CHECKOUT_MODE !== "sandbox" || process.env.NODE_ENV === "production") {
+    return jsonError("課程尚未開放結帳。", 403);
+  }
+
   const auth = await getActiveApiUser();
   if ("response" in auth) return auth.response;
   const { user } = auth.context;

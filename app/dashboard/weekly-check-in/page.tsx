@@ -26,7 +26,6 @@ export default async function WeeklyCheckInPage() {
   const updates = historyResult.data ?? [];
   const currentUpdate = updates.find((update) => update.week_start === currentWeek) ?? null;
   const historicalUpdates = updates.filter((update) => update.week_start !== currentWeek);
-  const mode = capabilities.lab.mode;
   const currentUpdateReadOnly = Boolean(currentUpdate?.lab_id && !capabilities.lab.canShareWeekly);
 
   return (
@@ -48,7 +47,7 @@ export default async function WeeklyCheckInPage() {
           </div>
         </header>
 
-        <WeeklyCheckInStatusCard mode={mode} hasActiveLab={capabilities.lab.hasActiveLab} hasHistory={updates.length > 0} />
+        <WeeklyCheckInStatusCard hasHistory={updates.length > 0} />
 
         <section className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
             <div className="rounded-[2rem] border border-white/10 bg-white/[0.035] p-6">
@@ -61,16 +60,15 @@ export default async function WeeklyCheckInPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-400">不用完整，只要留下這週做了什麼、卡在哪、下一步是什麼。</p>
                 {currentUpdate ? <p className="mt-2 text-xs text-slate-500">最後更新：{formatTaipeiDateTime(currentUpdate.updated_at)}</p> : null}
               </div>
-              <WeeklyCheckInForm currentUpdate={currentUpdate} disabled={currentUpdateReadOnly} canShareLab={capabilities.lab.canShareWeekly} labName={capabilities.lab.labName} />
+              <WeeklyCheckInForm currentUpdate={currentUpdate} disabled={currentUpdateReadOnly} />
             </div>
 
             <aside className="space-y-4">
               <div className="rounded-[2rem] border border-cyan-300/15 bg-cyan-400/[0.06] p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">Sharing Note</p>
-                <p className="mt-3 text-sm leading-7 text-cyan-50">這份每週進度預設只有你自己看得到；若有可用的 Lab 協作，可以在表單中選擇分享。</p>
-                <p className="mt-3 text-sm leading-7 text-cyan-100/70">你的私人 PDF、原始 AI 對話與私人筆記不會因此自動分享。</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">私人紀錄</p>
+                <p className="mt-3 text-sm leading-7 text-cyan-50">每週進度只供自己查看。</p>
+                <p className="mt-3 text-sm leading-7 text-cyan-100/70">想和教授討論時，可以自行整理本週摘要。</p>
               </div>
-              {capabilities.lab.hasActiveLab ? <div className="rounded-[2rem] border border-white/10 bg-slate-950/60 p-6"><p className="text-xs uppercase tracking-[0.2em] text-slate-500">Active Lab</p><p className="mt-3 font-semibold text-white">{capabilities.lab.labName}</p><p className="mt-2 text-sm text-slate-400">{mode === "functional" ? "可選擇分享給 Lab" : "Lab 協作目前為唯讀，Personal Weekly 仍可更新"}</p></div> : null}
             </aside>
         </section>
 

@@ -57,5 +57,5 @@ test("Meeting Actions UI keeps completed-only creation and read-only supervisor 
   const nav = fs.readFileSync("components/workspace/StudentWorkspaceNavigation.tsx", "utf8");
   assert.match(center, /meeting\.status === "completed"/);
   assert.match(list, /canWrite/);
-  assert.match(nav, /\/dashboard\/actions/);
+  assert.doesNotMatch(nav, /\/dashboard\/actions/);
 });

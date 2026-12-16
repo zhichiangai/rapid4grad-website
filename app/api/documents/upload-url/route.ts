@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getLabPdfAuditEligibility } from "@/lib/ai/quota";
+import { getPersonalEligibility } from "@/lib/ai/personal";
 import {
   buildStudentDocumentObjectPath,
   buildStudentDocumentStoragePath,
@@ -69,10 +69,10 @@ export async function POST(request: NextRequest) {
     return jsonError("PDF 檔案不符合上傳規則。", 400, validation.errors);
   }
 
-  const eligibility = await getLabPdfAuditEligibility(supabase);
+  const eligibility = await getPersonalEligibility(supabase);
   if (!eligibility.allowed) {
     return jsonError(
-      eligibility.reason ?? "目前沒有 Lab PDF AI 稽核資格。",
+      eligibility.reason ?? "目前沒有 個人 AI 審查資格。",
       eligibility.balance?.remaining === 0 ? 429 : 403,
     );
   }

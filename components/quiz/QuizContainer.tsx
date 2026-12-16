@@ -1,186 +1,155 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  QUIZ_QUESTIONS,
-  type QuizOptionValue,
-} from "@/lib/quiz/questions";
+import Link from "next/link";
+import { useState } from "react";
+import { QUIZ_QUESTIONS as questions } from "@/lib/quiz/questions";
+import { trackQuiz } from "@/lib/quiz/events";
 import { calculateRiskScore } from "@/lib/quiz/scorer";
-import { LeadCaptureForm } from "./LeadCaptureForm";
-import { QuizChoiceCard } from "./QuizChoiceCard";
-import { QuizNavigation } from "./QuizNavigation";
-import { QuizProgressBar } from "./QuizProgressBar";
-
-type QuizAnswers = Record<string, QuizOptionValue>;
-
-interface QuizSubmitResponse {
-  error?: string;
-}
-
 export function QuizContainer() {
-  const router = useRouter();
-  const autoAdvanceTimer = useRef<number | null>(null);
-
-  const [leadId, setLeadId] = useState<string | null>(null);
-  const [leadEmail, setLeadEmail] = useState<string | null>(null);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [answers, setAnswers] = useState<QuizAnswers>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const totalQuestions = QUIZ_QUESTIONS.length;
-  const currentQuestion = QUIZ_QUESTIONS[currentStep];
-  const selectedValue = answers[currentQuestion.id] ?? null;
-  const isLastStep = currentStep === totalQuestions - 1;
-  const canGoBack = currentStep > 0 && !isSubmitting;
-  const canGoNext = Boolean(selectedValue) && !isSubmitting;
-  const hasLead = Boolean(leadId && leadEmail);
-
-  const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
-
-  useEffect(() => {
-    return () => {
-      if (autoAdvanceTimer.current) {
-        window.clearTimeout(autoAdvanceTimer.current);
-      }
-    };
-  }, []);
-
-  const goToNextQuestion = useCallback(() => {
-    setCurrentStep((step) => Math.min(step + 1, totalQuestions - 1));
-  }, [totalQuestions]);
-
-  const handleLeadSuccess = (nextLeadId: string, email: string) => {
-    setLeadId(nextLeadId);
-    setLeadEmail(email);
-    setCurrentStep(0);
-    setAnswers({});
-    setSubmitError(null);
-  };
-
-  const handleSelect = (value: QuizOptionValue) => {
-    setSubmitError(null);
-    setAnswers((previous) => ({
-      ...previous,
-      [currentQuestion.id]: value,
-    }));
-
-    if (autoAdvanceTimer.current) {
-      window.clearTimeout(autoAdvanceTimer.current);
-    }
-
-    if (!isLastStep) {
-      autoAdvanceTimer.current = window.setTimeout(() => {
-        goToNextQuestion();
-      }, 400);
-    }
-  };
-
-  const handleBack = () => {
-    if (autoAdvanceTimer.current) {
-      window.clearTimeout(autoAdvanceTimer.current);
-    }
-
-    setCurrentStep((step) => Math.max(step - 1, 0));
-  };
-
-  const handleSubmit = async () => {
-    if (!leadId || !leadEmail || !selectedValue) return;
-
-    setIsSubmitting(true);
-    setSubmitError(null);
-
+  const [i, step] = useState(0),
+    [answers, save] = useState<Record<string, string>>({}),
+    [status, set] = useState("");
+  const q = questions[i];
+  const { plan, reason } = calculateRiskScore(answers);
+  const primary =
+    "inline-block rounded-full bg-cyan-200 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-100 disabled:opacity-50";
+  async function send(email: string) {
+    set("寄送中…");
     try {
-      const result = calculateRiskScore(answers);
-      const response = await fetch("/api/quiz/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          leadId,
-          email: leadEmail,
-          answers,
-          score: result.score,
-          riskLevel: result.riskLevel,
-          tags: result.tags,
-        }),
-      });
-
-      const data = (await response
-        .json()
-        .catch(() => ({}))) as QuizSubmitResponse;
-
-      if (!response.ok) {
-        throw new Error(data.error ?? "檢查結果送出失敗，請稍後再試。");
-      }
-
-      const params = new URLSearchParams({
-        risk: result.riskLevel,
-        tags: result.tags.join(","),
-        score: String(result.score),
-      });
-
-      router.push(`/result?${params.toString()}`);
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : "系統暫時無法送出檢查結果。",
-      );
-    } finally {
-      setIsSubmitting(false);
+      const post = async (url: string, body: object) => {
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw Error();
+        return r.json();
+      };
+      const { leadId } = await post("/api/leads", { email });
+      const result = await post("/api/quiz/submit", { email, leadId, answers });
+      if (!result.emailSent) throw Error();
+      trackQuiz("email");
+      set("已送出，請查看信箱。");
+    } catch {
+      set("目前無法寄送，仍可在這裡查看清單。");
     }
-  };
-
-  if (!hasLead) {
-    return (
-      <div className="min-h-[calc(100vh-6rem)] bg-[radial-gradient(circle_at_top,rgba(37,99,235,0.22),transparent_34rem),linear-gradient(180deg,#020617_0%,#0f172a_100%)] px-4 py-12 text-white">
-        <LeadCaptureForm onSuccess={handleLeadSuccess} />
-      </div>
-    );
   }
-
   return (
-    <section className="min-h-[calc(100vh-6rem)] bg-[radial-gradient(circle_at_top,rgba(37,99,235,0.22),transparent_34rem),linear-gradient(180deg,#020617_0%,#0f172a_100%)] px-4 py-10 text-white">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 rounded-[2rem] border border-white/10 bg-slate-950/75 p-5 shadow-2xl shadow-blue-950/20 backdrop-blur sm:p-8">
-        <QuizProgressBar current={currentStep + 1} total={totalQuestions} />
-
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.26em] text-blue-300">
-            Question {currentStep + 1}
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            {currentQuestion.question}
-          </h1>
-          <p className="text-sm text-slate-400">
-            已完成 {answeredCount} / {totalQuestions} 題。選擇最接近你目前狀態的答案。
-          </p>
-        </div>
-
-        <QuizChoiceCard
-          options={currentQuestion.options}
-          selectedValue={selectedValue}
-          onSelect={handleSelect}
-          disabled={isSubmitting}
-        />
-
-        {submitError ? (
-          <p className="rounded-2xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            {submitError}
-          </p>
-        ) : null}
-
-        <QuizNavigation
-          currentStep={currentStep}
-          totalSteps={totalQuestions}
-          canGoBack={canGoBack}
-          canGoNext={canGoNext}
-          isLastStep={isLastStep}
-          isSubmitting={isSubmitting}
-          onBack={handleBack}
-          onNext={goToNextQuestion}
-          onSubmit={handleSubmit}
-        />
+    <section className="w-full max-w-xl text-slate-100">
+      <Link
+        href="/"
+        className="text-sm font-semibold tracking-widest text-cyan-200"
+      >
+        RAPID4GRAD
+      </Link>
+      <div className="mt-6 rounded-3xl border border-white/10 bg-[#101b2c] p-6 sm:p-9">
+        {q ? (
+          <>
+            <p className="flex justify-between text-sm text-cyan-200">
+              研究狀態診斷<span>{i + 1} / 7</span>
+            </p>
+            <div className="mt-4 h-1 rounded bg-white/10">
+              <div
+                className="h-full rounded bg-cyan-200"
+                style={{ width: ((i + 1) / 7) * 100 + "%" }}
+              />
+            </div>
+            <h1 className="my-7 text-2xl font-semibold">{q.question}</h1>
+            <div className="grid gap-3">
+              {q.options.map((o) => (
+                <button
+                  key={q.id + o.value}
+                  aria-pressed={answers[q.id] === o.value}
+                  onClick={() => save({ ...answers, [q.id]: o.value })}
+                  className="rounded-2xl border border-white/10 p-4 text-left hover:bg-white/5 aria-pressed:border-cyan-200 aria-pressed:bg-cyan-200/10"
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-7 flex items-center justify-between">
+              {i ? (
+                <button onClick={() => step(i - 1)}>上一題</button>
+              ) : (
+                <span className="text-sm text-slate-400">免登入・免填信箱</span>
+              )}
+              <button
+                className={primary}
+                disabled={!answers[q.id]}
+                onClick={() => {
+                  if (!i) trackQuiz("start");
+                  if (i === 6) trackQuiz("finish");
+                  step(i + 1);
+                }}
+              >
+                {i === 6 ? "查看行動清單" : "下一題"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-cyan-200">今天先做這件事</p>
+            <h1 className="my-4 text-3xl font-semibold">{plan.title}</h1>
+            <p className="text-slate-300">{reason}</p>
+            <ol className="my-7 grid list-decimal gap-4 pl-5 marker:text-cyan-200">
+              {plan.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+            <Link
+              className={primary}
+              onClick={() => trackQuiz("tool")}
+              href={"/dashboard/ai-command?tool=" + plan.tool}
+            >
+              用 AI 指令接著做 →
+            </Link>
+            <p className="mt-3 text-sm text-slate-400">
+              工具需免費登入。也可以直接照清單開始。
+            </p>
+            <details className="my-6 border-y border-white/10 py-5">
+              <summary className="cursor-pointer">
+                寄一份清單給我（選填）
+              </summary>
+              <p className="my-3 text-sm text-slate-400">
+                送出後會保存信箱及作答紀錄，寄送本次清單，不訂閱行銷信。
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send(String(new FormData(e.currentTarget).get("email")));
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="email"
+                  required
+                  name="email"
+                  aria-label="Email"
+                  placeholder="Email"
+                  className="min-w-0 flex-1 rounded-xl bg-slate-950 px-3"
+                />
+                <button
+                  disabled={status === "寄送中…" || status.startsWith("已")}
+                  className={primary}
+                >
+                  寄送
+                </button>
+              </form>
+              <p role="status">{status}</p>
+            </details>
+            <div className="flex justify-between text-sm text-slate-300">
+              <button
+                onClick={() => {
+                  save({});
+                  step(0);
+                  set("");
+                }}
+              >
+                重新診斷
+              </button>
+              <Link href="/course">了解 V2 課程候補 →</Link>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

@@ -14,8 +14,13 @@ function jsonError(message: string, status: number) {
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  if (process.env.COURSE_CHECKOUT_MODE !== "sandbox" || process.env.NODE_ENV === "production") {
+    return jsonError("課程尚未開放結帳。", 403);
+  }
+
   const { provider: providerKey } = await context.params;
 
+  if (providerKey !== process.env.PAYMENT_PROVIDER) return jsonError("來源不符。", 403);
   let provider;
   try {
     provider = getPaymentProvider(providerKey);
@@ -44,6 +49,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       provider.name,
       verifiedEvent,
     );
+    if (provider.name === "ecpay") return new NextResponse("1|OK");
     const isSuccess = result.order_status === "paid";
 
     return NextResponse.json({

@@ -56,13 +56,6 @@ test("activation is derived from real research records", () => {
   assert.equal(established.nextStep, null);
 });
 
-test("Admin Preview includes the deterministic 2/3 activation scenario", () => {
-  const preview = fs.readFileSync("components/admin/AdminPreviewCenter.tsx", "utf8");
-  assert.match(preview, /two_of_three: "2\/3 Personal Student"/);
-  assert.match(preview, /studentActivation === "two_of_three"/);
-  assert.match(preview, /hasThesisSetup: true, hasMeeting: true, hasCurrentWeekly: false/);
-});
-
 test("dashboard does not classify failed core queries as a fresh student", () => {
   const home = fs.readFileSync("components/workspace/StudentWorkspaceHome.tsx", "utf8");
   const dashboard = fs.readFileSync("app/dashboard/page.tsx", "utf8");
@@ -94,11 +87,11 @@ test("empty student surfaces have one actionable first-use path", () => {
   assert.doesNotMatch(home, /先設定論文進度或加入 Lab/);
 });
 
-test("PDF AI and Join Lab visibility follow active Lab relevance", () => {
+test("Personal PDF access follows entitlement and Lab enrollment is hidden", () => {
   const navigation = fs.readFileSync("components/workspace/StudentWorkspaceNavigation.tsx", "utf8");
   const home = fs.readFileSync("components/workspace/StudentWorkspaceHome.tsx", "utf8");
-  assert.match(navigation, /capabilities\?\.lab\.hasActiveLab !== true/);
-  assert.match(navigation, /capabilities\?\.lab\.canUsePdfAudit === true/);
+  assert.doesNotMatch(navigation, /lab-join/);
+  assert.match(fs.readFileSync("app/api/ai/audit/route.ts","utf8"), /!eligibility.allowed/);
   assert.match(home, /pdfAuditVisible \? <><Link href="\/dashboard\/ai-audit"/);
-  assert.match(home, /!hasActiveLab \? <Link href="\/dashboard\/lab-join"/);
+  assert.doesNotMatch(home, /lab-join/);
 });

@@ -1,4 +1,5 @@
 "use client";
+import {trackQuiz} from "@/lib/quiz/events";
 
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -54,6 +55,7 @@ export default function SignupPage() {
         return;
       }
 
+      trackQuiz("signup");
       if (payload.confirmationRequired) {
         setSuccessMessage(
           "請查看 Email 是否收到帳號驗證信。若你原本使用 Google 登入，請改用 Google 登入後到「帳號與安全」建立密碼。",

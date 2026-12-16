@@ -50,15 +50,9 @@ export async function POST(request: NextRequest) {
     return jsonError("無效的分享設定。", 400);
   }
 
+  if(body.action!=="revoke")return NextResponse.json({error:"SHARING_RETIRED"},{status:410});
   const admin = createV2AdminClient();
-  const { error } =
-    body.action === "grant"
-      ? await admin.rpc("grant_audit_summary_consent", {
-          target_student_id: user.id,
-          target_document_id: body.documentId,
-          target_lab_id: body.labId,
-        })
-      : await admin.rpc("revoke_audit_summary_consent", {
+  const {error} = await admin.rpc("revoke_audit_summary_consent", {
           target_student_id: user.id,
           target_document_id: body.documentId,
           target_lab_id: body.labId,
@@ -80,6 +74,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    shared: body.action === "grant",
+    shared: false,
   });
 }

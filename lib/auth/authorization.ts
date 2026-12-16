@@ -58,7 +58,7 @@ export async function requireActiveUser(nextPath = "/dashboard"): Promise<Active
     account_status: rawProfile.account_status,
   };
 
-  if (profile.account_status !== "active") {
+  if (profile.account_status !== "active" || profile.role === "professor") {
     redirect("/account-suspended");
   }
 
@@ -67,17 +67,6 @@ export async function requireActiveUser(nextPath = "/dashboard"): Promise<Active
 
 export async function requireStudentWorkspace(nextPath = "/dashboard") {
   const context = await requireActiveUser(nextPath);
-  if (context.profile.role === "professor") {
-    redirect("/professor/dashboard");
-  }
-  return context;
-}
-
-export async function requireProfessorWorkspace(nextPath = "/professor/dashboard") {
-  const context = await requireActiveUser(nextPath);
-  if (context.profile.role === "student") {
-    redirect("/dashboard");
-  }
   return context;
 }
 
@@ -112,7 +101,7 @@ export async function getActiveApiUser() {
     } as const;
   }
 
-  if (rawProfile.account_status !== "active") {
+  if (rawProfile.account_status !== "active" || rawProfile.role === "professor") {
     return {
       response: NextResponse.json(
         { success: false, error: "ACCOUNT_SUSPENDED" },

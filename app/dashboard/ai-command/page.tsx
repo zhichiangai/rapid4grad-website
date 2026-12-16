@@ -1,51 +1,11 @@
-import { AiCommandContainer } from "@/components/ai-command/AiCommandContainer";
-import { createClient } from "@/lib/supabase/server";
-import type { PromptTemplate } from "@/lib/prompt-builder/types";
+import { QuickPrompt } from "@/components/ai-command/QuickPrompt";
 
-export const metadata = { title: "RAPID AI Navigator" };
+export const metadata = { title: "AI 工具箱" };
 
-export default async function AiCommandPage() {
-  const supabase = await createClient();
-  const { data: promptTemplates, error: promptTemplateError } = await supabase
-    .from("prompt_templates")
-    .select(
-      "id,target_ai,template_type,system_role,context_template,task_template,output_template,official_doc_notes,version",
-    )
-    .eq("is_active", true);
-
-  const activePromptTemplates: PromptTemplate[] = (promptTemplates ?? []).map(
-    (template) => ({
-      id: template.id,
-      targetAi: template.target_ai,
-      templateType: template.template_type,
-      systemRole: template.system_role,
-      contextTemplate: template.context_template,
-      taskTemplate: template.task_template,
-      outputTemplate: template.output_template,
-      officialDocNotes: template.official_doc_notes,
-      version: template.version,
-    }),
-  );
-
+export default function AiCommandPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-white">
-      <div className="mx-auto w-full max-w-6xl px-4 py-10">
-        <header className="mb-8 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-blue-950/20">
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            RAPID AI Navigator：從分析到直接執行
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400">
-            Chat 模式保留四平台研究 Prompt Pack；Agent 模式則準備 Codex、Claude Code、Cursor、GitHub Copilot 與 OpenCode 的研究執行包。
-          </p>
-          <p className="mt-2 text-xs text-slate-500">研究檔案不會上傳到 RAPID；生成的 Prompt 由瀏覽器本地組合。</p>
-        </header>
-      </div>
-
-      <AiCommandContainer
-        isDashboardRoute
-        activePromptTemplates={activePromptTemplates}
-        promptTemplateLoadError={promptTemplateError?.message}
-      />
+      <QuickPrompt />
     </main>
   );
 }

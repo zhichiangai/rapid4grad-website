@@ -18,7 +18,23 @@ type AdvisorMemory = {
   custom_notes: string | null;
 };
 
-export default function DashboardPage() {
+import {useStudentWorkspaceCapabilities} from "@/components/workspace/StudentWorkspaceCapabilitiesContext";
+import ResearchDesk from "@/components/workspace/ResearchDesk";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+
+export default function DashboardPage(){
+ return <Suspense fallback={<p>載入工作台…</p>}><StudentView/></Suspense>
+}
+function StudentView(){
+ const params=useSearchParams();
+ const view=params.get("view");
+ const {isAdmin}=useStudentWorkspaceCapabilities();
+ if(isAdmin)return <section className="p-5"><p className="text-center text-sm text-cyan-200">管理員唯讀預覽 · 以下為範例資料</p><div inert><ResearchDesk view={view==="projects"?"projects":view==="settings"?"settings":"home"} preview/></div></section>;
+ if(view==="progress")return <ProgressOverview/>;
+ return <ResearchDesk key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"}/>;
+}
+function ProgressOverview() {
   const [leadSummary, setLeadSummary] = useState<StudentLeadSummary | null>(
     null,
   );

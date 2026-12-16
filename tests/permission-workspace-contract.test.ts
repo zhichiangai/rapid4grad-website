@@ -10,7 +10,6 @@ function readSource(path: string) {
 const middleware = readSource("../middleware.ts");
 const authorization = readSource("../lib/auth/authorization.ts");
 const dashboardLayout = readSource("../app/dashboard/layout.tsx");
-const professorLayout = readSource("../app/professor/layout.tsx");
 const hardeningMigration = readSource(
   "../supabase/migrations/20260828090000_permission_foundation_hardening.sql",
 );
@@ -21,32 +20,24 @@ const protectedApiRoutes = [
   "../app/api/documents/upload-url/route.ts",
   "../app/api/documents/complete/route.ts",
   "../app/api/documents/share/route.ts",
-  "../app/api/labs/route.ts",
-  "../app/api/labs/join/route.ts",
-  "../app/api/labs/invite/route.ts",
-  "../app/api/labs/members/route.ts",
-  "../app/api/billing/checkout/route.ts",
-  "../app/api/billing/cancel/route.ts",
-  "../app/api/billing/trial/route.ts",
   "../app/api/payments/checkout/route.ts",
   "../app/api/payments/orders/[orderId]/route.ts",
 ];
 
 test("middleware protects every workspace and loads the profile once", () => {
-  assert.match(middleware, /matcher: \["\/dashboard\/:path\*", "\/admin\/:path\*", "\/professor\/:path\*"\]/);
+  assert.match(middleware, /matcher: \["\/dashboard\/:path\*", "\/admin\/:path\*"\]/);
   assert.match(middleware, /\.select\("role,account_status"\)/);
   assert.equal((middleware.match(/\.select\("role,account_status"\)/g) ?? []).length, 1);
   assert.match(middleware, /profile\.account_status !== "active"/);
   assert.match(middleware, /pathname = "\/account-suspended"/);
   assert.match(middleware, /isAdminPath\(pathname\) \? "\/admin-login" : "\/login"/);
-  assert.match(middleware, /profile\.role === "professor" \? "\/professor\/dashboard" : "\/dashboard"/);
 });
 
 test("shared guards fail closed for suspended, missing, and unauthenticated users", () => {
   for (const guard of [
     "requireActiveUser",
     "requireStudentWorkspace",
-    "requireProfessorWorkspace",
+
     "getActiveApiUser",
   ]) {
     assert.match(authorization, new RegExp(`export async function ${guard}`));
@@ -60,7 +51,6 @@ test("shared guards fail closed for suspended, missing, and unauthenticated user
 
 test("workspace layouts use shared server-side authorization guards", () => {
   assert.match(dashboardLayout, /requireStudentWorkspace/);
-  assert.match(professorLayout, /requireProfessorWorkspace/);
 });
 
 test("all authenticated product APIs use the shared active-account guard", () => {

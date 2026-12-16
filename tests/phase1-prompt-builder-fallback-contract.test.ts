@@ -13,17 +13,20 @@ const container = readSource("../components/ai-command/AiCommandContainer.tsx");
 const builder = readSource("../lib/prompt-builder/builder.ts");
 
 test("Phase 1 Prompt Builder keeps public and authenticated entry points", () => {
-  assert.match(publicPage, /AiCommandContainer/);
-  assert.match(dashboardPage, /AiCommandContainer/);
-  assert.match(publicPage, /20 次/);
-  assert.match(dashboardPage, /prompt_templates/);
+  assert.match(publicPage, /auth.getUser/);
+  assert.match(dashboardPage, /QuickPrompt/);
+  assert.match(publicPage, /login\?next=/);
+  assert.doesNotMatch(dashboardPage, /AiCommandContainer|id="pack"/);
+  const editor = readSource("../components/ai-command/QuickPrompt.tsx");
+  assert.match(editor, /buildPromptPack\(/);
+  assert.match(editor, /buildAgentPack\(/);
 });
 
-test("Prompt Builder uses a 20-use anonymous browser allowance and unlimited verified access", () => {
+test("Prompt Builder requires member access", () => {
   const usageRoute = readSource("../app/api/ai-usage/route.ts");
 
-  assert.match(usageRoute, /ANONYMOUS_TRIAL_LIMIT = 20/);
-  assert.match(usageRoute, /if \(userId \|\| verifiedSession\)/);
+  assert.doesNotMatch(usageRoute, /ANONYMOUS_TRIAL_LIMIT/);
+  assert.match(usageRoute, /return auth.response/);
   assert.doesNotMatch(usageRoute, /\.from\("free_usage_quotas"\)/);
   assert.doesNotMatch(usageRoute, /hasPaidToolAccess/);
 });

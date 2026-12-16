@@ -30,6 +30,7 @@ export function assertEnvironmentSafety() {
   const environment = getRuntimeEnvironment();
   const projectRef = getSupabaseProjectRef();
   const expectedRef = environment === "local" ? null : EXPECTED_SUPABASE_REFS[environment];
+  if (environment==="local" && process.env.RAPID_ENV==="local" && /^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL??""))return;
   if (!projectRef) throw new Error("NEXT_PUBLIC_SUPABASE_URL must be a valid Supabase URL.");
   if (expectedRef && projectRef !== expectedRef) {
     throw new Error(`Environment mismatch: RAPID_ENV=${environment} requires Supabase project ${expectedRef}, received ${projectRef}.`);

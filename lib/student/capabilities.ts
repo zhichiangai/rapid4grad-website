@@ -1,9 +1,6 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createV2AdminClient } from "@/lib/supabase/server";
-import { isFunctionalSubscription } from "@/lib/supervision/weekly-updates";
-
 export type StudentLabMode = "functional" | "read_only" | "none";
 
 export type StudentCapabilities = {
@@ -32,48 +29,12 @@ export type StudentCapabilities = {
   };
 };
 
-type MembershipRow = {
-  lab_id: string;
-  labs: { id: string; name: string; status: string } | null;
-};
-
-type SubscriptionRow = {
-  status: string;
-  current_period_start: string;
-  current_period_end: string;
-  grace_ends_at: string | null;
-};
-
 export async function resolveStudentCapabilities(
   supabase: SupabaseClient,
-  userId: string,
+  _userId: string,
 ): Promise<StudentCapabilities> {
-  const { data: membership } = await supabase
-    .from("lab_memberships")
-    .select("lab_id,labs(id,name,status)")
-    .eq("user_id", userId)
-    .eq("role", "student")
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle<MembershipRow>();
-
-  const activeLab = membership?.labs?.status === "active" ? membership : null;
-  let mode: StudentLabMode = "none";
-
-  if (activeLab) {
-    const { data: subscription } = await createV2AdminClient()
-      .from("subscriptions")
-      .select("status,current_period_start,current_period_end,grace_ends_at")
-      .eq("lab_id", activeLab.lab_id)
-      .order("current_period_end", { ascending: false })
-      .limit(1)
-      .maybeSingle<SubscriptionRow>();
-    mode = isFunctionalSubscription(subscription) ? "functional" : "read_only";
-  }
-
-  const labAvailable = Boolean(activeLab);
-  const labFunctional = mode === "functional";
-
+  void _userId;
+  const {data: personalBalance} = await supabase.rpc("personal_audit_balance");
   return {
     identity: { isStudent: true },
     personal: {
@@ -89,14 +50,14 @@ export async function resolveStudentCapabilities(
       canOpenLearningCenter: true,
     },
     lab: {
-      hasActiveLab: labAvailable,
-      labId: activeLab?.lab_id ?? null,
-      labName: activeLab?.labs?.name ?? null,
-      mode,
-      canShareWeekly: labFunctional,
-      canCreateLabMeeting: labFunctional,
-      canManageLabActions: labFunctional,
-      canUsePdfAudit: labFunctional,
+      hasActiveLab: false,
+      labId: null,
+      labName: null,
+      mode:"none",
+      canShareWeekly: false,
+      canCreateLabMeeting: false,
+      canManageLabActions: false,
+      canUsePdfAudit: typeof personalBalance === "number",
     },
   };
 }

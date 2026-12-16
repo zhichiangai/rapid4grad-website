@@ -76,7 +76,7 @@ test("Graduation Risk UI contains required copy, navigation and compact dashboar
   assert.match(overview, /不是學校正式畢業資格判定，也不是畢業機率預測/);
   assert.match(overview, /為什麼 RAPID 這樣判斷/);
   assert.match(overview, /設定論文進度/);
-  assert.match(navigation, /graduation-risk/);
+  assert.doesNotMatch(navigation, /graduation-risk/);
   assert.match(home, /畢業風險/);
   assert.match(home, /\/dashboard\/graduation-risk/);
   assert.match(overview, /Personal Weekly/);

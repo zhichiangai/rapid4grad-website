@@ -50,8 +50,8 @@ export async function saveWeeklyCheckIn(
 
   const capabilities = await resolveStudentCapabilities(context.supabase, context.user.id);
   const shareToLab = formData.get("share_to_lab") === "on";
-  if (shareToLab && !capabilities.lab.canShareWeekly) {
-    return { status: "error", message: "目前無法分享給 Lab，但你的 Personal Weekly 仍可儲存。" };
+  if (shareToLab) {
+    return { status: "error", message: "每週進度僅限私人紀錄。" };
   }
 
   const existingResult = await context.supabase
@@ -67,7 +67,7 @@ export async function saveWeeklyCheckIn(
 
   const { error } = await context.supabase.from("weekly_updates").upsert(
     {
-      lab_id: shareToLab ? capabilities.lab.labId : null,
+      lab_id: null,
       student_user_id: context.user.id,
       week_start: getTaipeiMonday(),
       completed_summary: completedSummary,

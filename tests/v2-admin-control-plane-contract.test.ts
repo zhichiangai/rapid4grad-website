@@ -17,10 +17,10 @@ const snapshotSanitizer = readRepoFile("lib/admin/safe-snapshots.ts");
 const adminRoutes = [
   "users",
   "entitlements",
-  "labs",
-  "subscriptions",
+  "usage",
+  "waitlist",
   "orders",
-  "pdf-credits",
+  "templates", "leads", "course", "previews",
   "action-logs",
 ];
 

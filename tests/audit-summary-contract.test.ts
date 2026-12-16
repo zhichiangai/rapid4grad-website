@@ -8,7 +8,7 @@ const migration = readFileSync(
     import.meta.url,
   ),
   "utf8",
-);
+).replace(/\r\n/g,"\n");
 
 test("summary RPC exposes only the fixed seven-column contract", () => {
   const returnsBlock = migration.match(/RETURNS TABLE \(([\s\S]*?)\)\nLANGUAGE sql/);

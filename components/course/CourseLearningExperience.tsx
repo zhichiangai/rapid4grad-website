@@ -9,7 +9,7 @@ const MuxPlayer = dynamic(() => import("@mux/mux-player-react"), { ssr: false })
 export type CourseLessonView = { id: string; slug: string; moduleKey: string; title: string; description: string | null; accessLevel: "public_preview" | "lab_basic" | "full_course"; materialUrl: string | null; sortOrder: number; progress: { status: "not_started" | "in_progress" | "completed"; progressSeconds: number } | null };
 type Playback = { provider: "html5"; lessonId: string; title: string; src: string; contentType: "video/mp4" | "video/webm" } | { provider: "mux"; lessonId: string; title: string; playbackId: string; playbackToken: string };
 type MediaEvent = React.SyntheticEvent<HTMLElement> & { currentTarget: HTMLElement & { currentTime: number; duration: number } };
-const ACCESS_LABELS = { public_preview: "公開試看", lab_basic: "Lab 課程", full_course: "完整課程" };
+const ACCESS_LABELS = { public_preview: "公開試看", lab_basic: "歷史課程", full_course: "完整課程" };
 const MODULE_LABELS: Record<string, string> = { Research: "Research｜研究", Application: "Application｜應用", Presentation: "Presentation｜表達", Interpersonal: "Interpersonal｜互動", Direction: "Direction｜方向" };
 
 function initialLessonId(lessons: CourseLessonView[]) { return lessons.find((lesson) => lesson.progress?.status === "in_progress")?.id ?? lessons.find((lesson) => lesson.progress?.status !== "completed")?.id ?? lessons[0]?.id ?? null; }
