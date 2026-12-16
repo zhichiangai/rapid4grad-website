@@ -33,7 +33,7 @@ export function verifyArchive(archive) {
   return list;
 }
 export function isolatedRestore(archive) {
-  const list = verifyArchive(archive);
+  verifyArchive(archive);
   const name = "rapid-" + randomUUID();
   const docker = (args, input) =>
     run("docker", ["exec", "-i", name, ...args], input);
@@ -71,7 +71,8 @@ export function isolatedRestore(archive) {
     sql(
       'create role anon; create role authenticated; create role service_role; create role supabase_auth_admin; create role supabase_storage_admin; create schema extensions; create extension pgcrypto schema extensions; create extension "uuid-ossp" schema extensions; ',
     );
-    if (/ SCHEMA - public /m.test(list)) sql("drop schema public;");
+    // pg_restore -n filters out the namespace definitions themselves.
+    sql("create schema auth; create schema storage;");
     docker(
       [
         "pg_restore",
