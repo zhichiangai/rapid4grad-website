@@ -5,7 +5,7 @@ const env = process.env;
 const folder = env.DRIVE_FOLDER_ID;
 const ref = "ktfvscyxsdrcrbaemlbl";
 const base = "https://www.googleapis.com";
-const db = "/usr/lib/postgresql/17/bin/";
+
 const plain = { PATH: env.PATH, HOME: env.HOME };
 function check(ok) {
   if (!ok) throw Error("check failed");
@@ -79,8 +79,30 @@ async function main() {
         url.pathname === "/postgres",
     );
     original = run(
-      db + "pg_dump",
-      ["-Fc", "--no-password", "--lock-wait-timeout=20s"],
+      "docker",
+      [
+        "run",
+        "--rm",
+        "--mount",
+        "type=bind,source=" +
+          env.PG_CA_PATH +
+          ",target=/tmp/rapid-ca.crt,readonly",
+        ...[
+          "PGHOST",
+          "PGUSER",
+          "PGPASSWORD",
+          "PGDATABASE",
+          "PGSSLMODE",
+          "PGSSLROOTCERT",
+          "PGCONNECT_TIMEOUT",
+          "PGOPTIONS",
+        ].flatMap((k) => ["-e", k]),
+        "postgres:17",
+        "pg_dump",
+        "-Fc",
+        "--no-password",
+        "--lock-wait-timeout=20s",
+      ],
       undefined,
       {
         PGHOST: url.hostname,
@@ -88,7 +110,7 @@ async function main() {
         PGPASSWORD: decodeURIComponent(url.password),
         PGDATABASE: "postgres",
         PGSSLMODE: "verify-full",
-        PGSSLROOTCERT: env.PG_CA_PATH,
+        PGSSLROOTCERT: "/tmp/rapid-ca.crt",
         PGCONNECT_TIMEOUT: "15",
         PGOPTIONS: "-c default_transaction_read_only=on",
       },

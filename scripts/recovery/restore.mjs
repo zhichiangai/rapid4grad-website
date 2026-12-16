@@ -14,8 +14,16 @@ function run(bin, args, input, extra = {}) {
 }
 export function verifyArchive(archive) {
   const list = run(
-    "/usr/lib/postgresql/17/bin/pg_restore",
-    ["--list"],
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--network=none",
+      "-i",
+      "postgres:17",
+      "pg_restore",
+      "--list",
+    ],
     archive,
   ).toString();
   check(

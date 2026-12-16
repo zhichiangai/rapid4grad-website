@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Check PostgreSQL client
         run: |
-          test -x /usr/lib/postgresql/17/bin/pg_dump || (sudo apt-get update && sudo apt-get install -y postgresql-client-17)
+          docker pull postgres:17
       - name: Verify encrypted snapshot
         env:
           BACKUP_DB_URL: ${{ !inputs.source && secrets.BACKUP_DB_URL || '' }}
