@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { encrypt, decrypt } from "./crypto.mjs";
-import { randomUUID } from "node:crypto";
+import { verifyArchive, isolatedRestore } from "./restore.mjs";
 const env = process.env;
 const folder = env.DRIVE_FOLDER_ID;
 const ref = "ktfvscyxsdrcrbaemlbl";
@@ -133,79 +133,13 @@ async function main() {
   );
   const archive = decrypt(bytes, version, env.BACKUP_KEY);
   check(!original || archive.equals(original));
-  const list = run(db + "pg_restore", ["--list"], archive).toString();
-  check(
-    list.includes("TABLE DATA public profiles ") &&
-      list.includes("TABLE DATA auth users "),
-  );
   if (!source) {
+    verifyArchive(archive);
     console.log("Drive verified", id, bytes.length);
     return;
   }
   stage = "isolated PostgreSQL restore";
-  const name = "rapid-" + randomUUID();
-  const docker = (args, input) =>
-    run("docker", ["exec", "-i", name, ...args], input);
-  const sql = (q) =>
-    docker(
-      [
-        "psql",
-        "-XAt",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-      ],
-      q,
-    );
-  run("docker", [
-    "run",
-    "-d",
-    "--rm",
-    "--network=none",
-    "--name",
-    name,
-    "-e",
-    "POSTGRES_HOST_AUTH_METHOD=trust",
-    "postgres:17",
-  ]);
-  try {
-    docker([
-      "sh",
-      "-c",
-      "for i in $(seq 1 60); do pg_isready -U postgres -h 127.0.0.1 && exit 0; sleep 1; done; exit 1",
-    ]);
-    sql(
-      'create role anon; create role authenticated; create role service_role; create role supabase_auth_admin; create role supabase_storage_admin; create schema extensions; create extension pgcrypto schema extensions; create extension "uuid-ossp" schema extensions; ',
-    );
-    if (/ SCHEMA - public /m.test(list)) sql("drop schema public;");
-    docker(
-      [
-        "pg_restore",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "--no-owner",
-        "--no-privileges",
-        "--single-transaction",
-        "-n",
-        "public",
-        "-n",
-        "auth",
-        "-n",
-        "storage",
-      ],
-      archive,
-    );
-    sql(
-      "select count(*) from auth.users; select count(*) from public.profiles; select count(*) from public.meetings; select count(*) from storage.objects;",
-    );
-  } finally {
-    run("docker", ["rm", "-f", name]);
-  }
+  isolatedRestore(archive);
   console.log("Isolated restore verified", source);
 }
 main().catch(() => {
