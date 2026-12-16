@@ -17,8 +17,8 @@ test("December migrations roll back atomically and preserve existing personal me
  await db.exec("begin");
  await apply();
  await db.exec("rollback");
- assert.equal((await db.query("select to_regclass('public.research_events') name")).rows[0].name,null);
- assert.equal((await db.query("select to_regclass('public.study_projects') name")).rows[0].name,null);
+ assert.equal((await db.query<{name:string|null}>("select to_regclass('public.research_events') name")).rows[0].name,null);
+ assert.equal((await db.query<{name:string|null}>("select to_regclass('public.study_projects') name")).rows[0].name,null);
  await apply();
  await db.exec("set role authenticated; set request.jwt.claim.sub='"+student+"'");
  assert.equal((await db.query("select * from meetings")).rows.length,1);
