@@ -72,27 +72,29 @@ export function isolatedRestore(archive) {
       'create role anon; create role authenticated; create role service_role; create role supabase_auth_admin; create role supabase_storage_admin; create schema extensions; create extension pgcrypto schema extensions; create extension "uuid-ossp" schema extensions; ',
     );
     // pg_restore -n filters out the namespace definitions themselves.
-    sql("create schema auth; create schema storage;");
+    sql("create schema auth; create schema storage; create schema app_private;");
     try {
-    docker(
-      [
-        "pg_restore",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "--no-owner",
-        "--no-privileges",
-        "--single-transaction",
-        "-n",
-        "public",
-        "-n",
-        "auth",
-        "-n",
-        "storage",
-      ],
-      archive,
-    );
+      docker(
+        [
+          "pg_restore",
+          "-U",
+          "postgres",
+          "-d",
+          "postgres",
+          "--no-owner",
+          "--no-privileges",
+          "--single-transaction",
+          "-n",
+          "public",
+          "-n",
+          "auth",
+          "-n",
+          "storage",
+          "-n",
+          "app_private",
+        ],
+        archive,
+      );
     } catch (err) {
       // Public workflow logs must never include SQL text or row values.
       const msg = String(err.stderr || "");
