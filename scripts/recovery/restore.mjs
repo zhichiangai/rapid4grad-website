@@ -73,6 +73,7 @@ export function isolatedRestore(archive) {
     );
     // pg_restore -n filters out the namespace definitions themselves.
     sql("create schema auth; create schema storage;");
+    try {
     docker(
       [
         "pg_restore",
@@ -92,6 +93,27 @@ export function isolatedRestore(archive) {
       ],
       archive,
     );
+    } catch (err) {
+      // Public workflow logs must never include SQL text or row values.
+      const msg = String(err.stderr || "");
+      const diagnostics = [
+        ["role", /role .* does not exist/],
+        ["schema", /schema .* does not exist/],
+        ["function", /function .* does not exist/],
+        ["type", /type .* does not exist/],
+        ["relation", /relation .* does not exist/],
+        ["extension", /extension .* is not available/],
+        ["duplicate", /already exists/],
+        ["permission", /permission denied/],
+        ["constraint", /violates .*constraint/],
+        ["configuration", /unrecognized configuration parameter/],
+        ["syntax", /syntax error/],
+      ];
+      const category = diagnostics.find(([, re]) => re.test(msg))?.[0] || "other";
+      const known = ["supabase_admin","authenticator","supabase_realtime_admin","supabase_functions_admin","pgsodium","vault","realtime","pg_stat_statements","graphql_public","supabase_read_only_user","supabase_replication_admin","pgbouncer","dashboard_user","pg_graphql","supabase_etl_admin","supabase_storage_admin","supabase_auth_admin"];
+      console.error("Restore category",category,known.filter(k=>msg.includes(k)).join(","));
+      throw Error("Restore failed");
+    }
     return sql(
       "select count(*) from auth.users; select count(*) from public.profiles; select count(*) from public.meetings; select count(*) from storage.objects;",
     )
