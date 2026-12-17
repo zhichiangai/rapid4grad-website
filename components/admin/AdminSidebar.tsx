@@ -32,7 +32,7 @@ const groups = [
       { href: "/admin/previews", label: "介面預覽" },
     ],
   },
-  { label: "系統", links: [{ href: "/admin/action-logs", label: "操作紀錄" }] },
+  { label: "系統", links: [{ href: "/admin/system", label: "備份與還原" }, { href: "/admin/action-logs", label: "操作紀錄" }] },
   {
     label: "進階",
     links: [
