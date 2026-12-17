@@ -1,0 +1,46 @@
+name: RAPID encrypted backup
+run-name: rapid ${{ inputs.source && format('restore-{0}', inputs.source) || (github.event_name == 'schedule' && 'daily' || 'manual') }} by ${{ inputs.actor || github.actor }}
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Backup run ID for isolated restore only. Empty creates backup."
+        type: string
+        default: ""
+      actor:
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: rapid-recovery
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: rapid-backups
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check PostgreSQL client
+        run: |
+          docker pull postgres:17
+      - name: Verify encrypted snapshot
+        env:
+          BACKUP_DB_URL: ${{ !inputs.source && secrets.BACKUP_DB_URL || '' }}
+          PG_CA_PEM: ${{ secrets.PG_CA_PEM }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          DRIVE_CLIENT_ID: ${{ secrets.DRIVE_CLIENT_ID }}
+          DRIVE_CLIENT_SECRET: ${{ secrets.DRIVE_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          umask 077
+          export PG_CA_PATH="$RUNNER_TEMP/rapid-ca.crt"
+          printf '%s\n' "$PG_CA_PEM" > "$PG_CA_PATH"
+          node scripts/recovery/run.mjs
