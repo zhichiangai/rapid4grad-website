@@ -48,3 +48,10 @@ supabase/.temp/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.next-simple/
+.next-tools/
+.next-composer/
+.next-diagnosis/
+
+.next-ops/

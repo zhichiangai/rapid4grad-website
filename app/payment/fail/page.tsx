@@ -20,12 +20,6 @@ export default function PaymentFailPage() {
           >
             回課程頁
           </Link>
-          <Link
-            href="/consultation"
-            className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08]"
-          >
-            聯繫協助
-          </Link>
         </div>
       </section>
     </main>

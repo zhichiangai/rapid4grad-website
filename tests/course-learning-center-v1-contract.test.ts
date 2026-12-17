@@ -41,9 +41,9 @@ test("Learning Center exposes completion, modules, previous and next controls", 
 
 test("course routes keep the learning and purchase surfaces separate", async () => {
   const [learn, legacy, nav] = await Promise.all([source(files.learn), source(files.legacy), source(files.nav)]);
-  assert.match(learn, /CourseLearningExperience/);
-  assert.match(legacy, /redirect\("\/learn"\)/);
-  assert.match(nav, /href: "\/learn", label: "課程學習"/);
+  assert.match(legacy, /CourseLearningExperience/);
+  assert.match(learn, /redirect\(user \? "\/dashboard\/course" : "\/course"\)/);
+  assert.match(nav, /href: "\/dashboard\/course", label: "我的課程"/);
 });
 
 test("dashboard uses a compact authenticated course query and entry", async () => {
@@ -52,7 +52,7 @@ test("dashboard uses a compact authenticated course query and entry", async () =
   assert.match(dashboard, /from\("course_progress"\)/);
   assert.match(dashboard, /setLearningSummary/);
   assert.match(home, /LEARNING CENTER/);
-  assert.match(home, /href="\/learn"/);
+  assert.match(home, /href="\/dashboard\/course"/);
 });
 
 test("Course Studio is active-admin protected and validates server-side", async () => {
@@ -71,7 +71,7 @@ test("Course Studio is active-admin protected and validates server-side", async 
   assert.match(actions, /createMuxClient\(\)\.video\.assets\.delete/);
   assert.match(actions, /course_progress/);
   assert.match(preview, /previewMode/);
-  assert.match(sidebar, /href: "\/admin\/course", label: "Video Course"/);
+  assert.match(sidebar, /href:\s*"\/admin\/course",\s*label:\s*"章節與影片"/);
   assert.doesNotMatch(sidebar, /Course Admin Studio/);
   assert.match(studio, /Video Course/);
   assert.match(studio, /課程影片管理/);

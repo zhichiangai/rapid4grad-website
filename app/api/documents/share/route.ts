@@ -50,15 +50,9 @@ export async function POST(request: NextRequest) {
     return jsonError("無效的分享設定。", 400);
   }
 
+  if(body.action!=="revoke")return NextResponse.json({error:"SHARING_RETIRED"},{status:410});
   const admin = createV2AdminClient();
-  const { error } =
-    body.action === "grant"
-      ? await admin.rpc("grant_audit_summary_consent", {
-          target_student_id: user.id,
-          target_document_id: body.documentId,
-          target_lab_id: body.labId,
-        })
-      : await admin.rpc("revoke_audit_summary_consent", {
+  const {error} = await admin.rpc("revoke_audit_summary_consent", {
           target_student_id: user.id,
           target_document_id: body.documentId,
           target_lab_id: body.labId,
@@ -70,7 +64,7 @@ export async function POST(request: NextRequest) {
       error.message.includes("owned_document_required") ||
       error.message.includes("active_student_lab_membership_required")
     ) {
-      return jsonError("你只能分享自己的文件到目前加入的 Lab。", 403);
+      return jsonError("無法變更這份文件的分享狀態。", 403);
     }
     if (error.message.includes("summary_consent_not_found")) {
       return jsonError("找不到可撤回的摘要分享。", 404);
@@ -80,6 +74,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    shared: body.action === "grant",
+    shared: false,
   });
 }

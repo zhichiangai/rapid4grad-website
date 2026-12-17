@@ -4,11 +4,11 @@ export function getAvailableWorkspaces(
   role: string | null | undefined,
 ): Workspace[] {
   if (role === "admin") {
-    return ["student", "professor", "admin"];
+    return ["student", "admin"];
   }
 
   if (role === "professor") {
-    return ["professor"];
+    return [];
   }
 
   return ["student"];
@@ -27,7 +27,7 @@ export function getDefaultWorkspacePath(role: string | null | undefined) {
   }
 
   if (role === "professor") {
-    return "/professor/dashboard";
+    return "/account-suspended";
   }
 
   return "/dashboard";

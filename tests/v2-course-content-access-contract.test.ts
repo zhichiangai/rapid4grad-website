@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const files = {
-  legacyCourse: "app/dashboard/course/page.tsx",
-  learnPage: "app/learn/page.tsx",
+  legacyCourse: "app/learn/page.tsx",
+  learnPage: "app/dashboard/course/page.tsx",
   player: "components/course/CourseLearningExperience.tsx",
   playbackRoute: "app/api/course/lessons/[lessonId]/playback/route.ts",
   progressRoute: "app/api/course/progress/route.ts",
@@ -21,7 +21,7 @@ test("course UI uses a native video player and removes the hardcoded YouTube emb
     source(files.player),
   ]);
 
-  assert.match(legacyCourse, /redirect\("\/learn"\)/);
+  assert.match(legacyCourse, /redirect\(user \? "\/dashboard\/course" : "\/course"\)/);
   assert.doesNotMatch(legacyCourse, /youtube|youtu\.be|iframe|dQw4w9WgXcQ/i);
   assert.match(player, /<video/);
   assert.match(player, /controls/);

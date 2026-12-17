@@ -18,7 +18,23 @@ type AdvisorMemory = {
   custom_notes: string | null;
 };
 
-export default function DashboardPage() {
+import {useStudentWorkspaceCapabilities} from "@/components/workspace/StudentWorkspaceCapabilitiesContext";
+import ResearchDesk from "@/components/workspace/ResearchDesk";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+
+export default function DashboardPage(){
+ return <Suspense fallback={<p>載入工作台…</p>}><StudentView/></Suspense>
+}
+function StudentView(){
+ const params=useSearchParams();
+ const view=params.get("view");
+ const {isAdmin}=useStudentWorkspaceCapabilities();
+ if(isAdmin)return <section className="p-5"><p className="text-center text-sm text-cyan-200">管理員唯讀預覽 · 以下為範例資料</p><div inert><ResearchDesk view={view==="projects"?"projects":view==="settings"?"settings":"home"} preview/></div></section>;
+ if(view==="progress")return <ProgressOverview/>;
+ return <ResearchDesk key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"}/>;
+}
+function ProgressOverview() {
   const [leadSummary, setLeadSummary] = useState<StudentLeadSummary | null>(
     null,
   );
@@ -32,7 +48,7 @@ export default function DashboardPage() {
   const [learningSummary, setLearningSummary] = useState<{ courseTitle: string; lessonTitle: string | null; completedCount: number; visibleCount: number }>({ courseTitle: "", lessonTitle: null, completedCount: 0, visibleCount: 0 });
   const [activation, setActivation] = useState<StudentActivationState | undefined>();
   const [activationError, setActivationError] = useState(false);
-  const [hasActiveLab, setHasActiveLab] = useState(false);
+
 
   useEffect(() => {
     let isMounted = true;
@@ -52,12 +68,25 @@ export default function DashboardPage() {
 
       const email = user.email?.toLowerCase();
 
-      const weeklyResult = await supabase
+
+      const [weeklyResult, meetingsResult, actionsResult, thesisResult] = await Promise.all([
+        supabase
         .from("weekly_updates")
         .select("id,updated_at")
-        .eq("student_user_id", user.id)
+        .eq("student_user_id", user.id).is("lab_id", null)
         .eq("week_start", getTaipeiMonday())
-        .maybeSingle<{ id: string; updated_at: string }>();
+        .maybeSingle<{ id: string; updated_at: string }>(),
+        supabase
+        .from("meetings")
+        .select("meeting_at,status")
+        .eq("student_user_id", user.id).is("lab_id", null)
+        .order("meeting_at", { ascending: true }),
+        supabase.from("meeting_actions").select("due_date,status,owner_type,owner_user_id,student_user_id").eq("student_user_id", user.id).is("lab_id", null),
+        supabase
+        .from("thesis_milestones")
+        .select("milestone_key,status,target_date,completed_at")
+        .eq("student_user_id", user.id)
+      ]);
       const weekly = weeklyResult.data;
 
       if (isMounted) setWeeklyCheckIn({ updatedAt: weekly?.updated_at ?? null });
@@ -84,11 +113,7 @@ export default function DashboardPage() {
         if (isMounted) setLearningSummary({ courseTitle: learningCourse.title, lessonTitle: nextLesson?.title ?? null, completedCount: (visibleLessons ?? []).filter((lesson) => progressByLesson.get(lesson.id) === "completed").length, visibleCount: (visibleLessons ?? []).length });
       }
 
-      const meetingsResult = await supabase
-        .from("meetings")
-        .select("meeting_at,status")
-        .eq("student_user_id", user.id)
-        .order("meeting_at", { ascending: true });
+
       const meetings = meetingsResult.data;
       const now = Date.now();
       const scheduled = (meetings ?? []).filter((meeting: { meeting_at: string; status: string }) => meeting.status === "scheduled");
@@ -98,19 +123,9 @@ export default function DashboardPage() {
         nextMeetingAt: nextMeeting?.meeting_at ?? null,
       });
 
-      const actionsResult = await supabase.from("meeting_actions").select("due_date,status").eq("student_user_id", user.id);
+
       const actions = actionsResult.data;
-      const membershipResult = await supabase
-        .from("lab_memberships")
-        .select("lab_id,joined_at,labs(status)")
-        .eq("user_id", user.id)
-        .eq("role", "student")
-        .eq("status", "active")
-        .limit(1)
-        .maybeSingle<{ lab_id: string; joined_at: string; labs: { status: string } | null }>();
-      const membership = membershipResult.data;
-      const activeLab = membership?.labs?.status === "active";
-      if (isMounted) setHasActiveLab(activeLab);
+      const activeLab = false;
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const maxDate = new Date(`${today}T00:00:00Z`);
       maxDate.setUTCDate(maxDate.getUTCDate() + 14);
@@ -122,13 +137,10 @@ export default function DashboardPage() {
         openCount: openActions.length,
       });
 
-      const thesisResult = await supabase
-        .from("thesis_milestones")
-        .select("milestone_key,status,target_date,completed_at")
-        .eq("student_user_id", user.id);
+
       const thesisRows = thesisResult.data;
       if (isMounted) {
-        const activationDataFailed = Boolean(weeklyResult.error || meetingsResult.error || actionsResult.error || membershipResult.error || thesisResult.error);
+        const activationDataFailed = Boolean(weeklyResult.error || meetingsResult.error || actionsResult.error || thesisResult.error);
         setActivationError(activationDataFailed);
         setActivation(activationDataFailed ? undefined : deriveStudentActivationState({
             hasThesisSetup: (thesisRows ?? []).length > 0,
@@ -142,7 +154,7 @@ export default function DashboardPage() {
           completedCount: thesis.completedCount,
           blocked: thesis.current?.status === "blocked",
         });
-        const signals = deriveGraduationRiskSignals({ activeLab, joinedAt: membership?.joined_at, latestWeekly: weekly ?? null, meetings: (meetings ?? []) as Array<{ status: string; meeting_at: string }>, actions: (actions ?? []) as Array<{ status: string; due_date: string | null; owner_type: string; owner_user_id: string; student_user_id: string }>, thesisMilestones: (thesisRows ?? []) as ThesisMilestoneRow[] });
+        const signals = deriveGraduationRiskSignals({ activeLab, joinedAt: undefined, latestWeekly: weekly ?? null, meetings: (meetings ?? []) as Array<{ status: string; meeting_at: string }>, actions: (actions ?? []) as Array<{ status: string; due_date: string | null; owner_type: string; owner_user_id: string; student_user_id: string }>, thesisMilestones: (thesisRows ?? []) as ThesisMilestoneRow[] });
         const status = deriveGraduationRiskStatus({ signals, hasThesisRows: (thesisRows ?? []).length > 0, activeLab, hasResearchData: Boolean((thesisRows ?? []).length || (meetings ?? []).length || (actions ?? []).length || weekly) });
         const primary = getPrimaryGraduationRiskSignal(signals);
         const labels = { urgent: "需要優先處理", attention: "需要注意", stable: "目前穩定", setup_needed: "資料尚未完整" } as const;
@@ -196,7 +208,7 @@ export default function DashboardPage() {
       thesisSummary={thesisSummary}
       activation={activation}
       activationError={activationError}
-      hasActiveLab={hasActiveLab}
+
       graduationRisk={graduationRisk}
       advisorConfigured={advisorConfigured}
       learningSummary={learningSummary}

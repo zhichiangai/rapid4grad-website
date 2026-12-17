@@ -1,0 +1,19 @@
+name: Isolated PostgreSQL backup rehearsal
+on:
+  push:
+    branches: ["release/backup-recovery-20261217"]
+    paths: ["scripts/recovery/**", ".github/workflows/rapid-rehearsal.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          docker pull postgres:17
+          node scripts/recovery/rehearse.mjs

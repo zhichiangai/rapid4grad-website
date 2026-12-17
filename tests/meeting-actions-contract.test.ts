@@ -34,13 +34,14 @@ test("Meeting Actions server boundary derives ownership and forbids delete", () 
   assert.match(actions, /includes\(intent\)/);
 });
 
-test("Student Action Center keeps Personal actions writable and scopes Lab writes", () => {
+test("Student Action Center keeps Personal actions writable and rejects shared writes", () => {
   const page = fs.readFileSync("app/dashboard/actions/page.tsx", "utf8");
   const center = fs.readFileSync("components/meeting-actions/StudentActionCenter.tsx", "utf8");
   assert.doesNotMatch(page, /context\.supabase\.from\("subscriptions"\)/);
-  assert.match(page, /canWrite=\{capabilities\.personal\.actions\}/);
+  assert.match(page, /canWrite/);
+  assert.match(page, /context\.profile\.role !== "student"/);
   assert.match(center, /action\.lab_id === null/);
-  assert.match(center, /activeLabId/);
+  assert.doesNotMatch(center, /activeLabId/);
 });
 
 test("Professor Action cards do not link to the Student Meeting route", () => {
@@ -57,5 +58,5 @@ test("Meeting Actions UI keeps completed-only creation and read-only supervisor 
   const nav = fs.readFileSync("components/workspace/StudentWorkspaceNavigation.tsx", "utf8");
   assert.match(center, /meeting\.status === "completed"/);
   assert.match(list, /canWrite/);
-  assert.match(nav, /\/dashboard\/actions/);
+  assert.doesNotMatch(nav, /\/dashboard\/actions/);
 });

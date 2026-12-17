@@ -1949,6 +1949,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      study_workspace: { Args: {op?:string;item?:Json}; Returns: Json }
+      study_digest: { Args: {recipient?:string}; Returns: {student:string;address:string;local_day:string;meeting_count:number;task_count:number;paper_count:number}[] }
+      personal_audit_balance: { Args: Record<never,never>; Returns: number | null }
+      personal_audit: { Args: {action:string;payload:Json}; Returns: Json }
       reserve_lab_pdf_audit_job: {
         Args: {
           target_audit_type: Database["public"]["Enums"]["ai_audit_type"]

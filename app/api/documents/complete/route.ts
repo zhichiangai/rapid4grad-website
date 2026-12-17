@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getLabPdfAuditEligibility } from "@/lib/ai/quota";
+import { getPersonalEligibility } from "@/lib/ai/personal";
 import {
   assertValidDocumentId,
   buildStudentDocumentStoragePath,
@@ -121,11 +121,11 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const eligibility = await getLabPdfAuditEligibility(supabase);
+  const eligibility = await getPersonalEligibility(supabase);
   if (!eligibility.allowed) {
     await deleteObject();
     return jsonError(
-      eligibility.reason ?? "目前沒有 Lab PDF AI 稽核資格。",
+      eligibility.reason ?? "目前沒有 個人 AI 審查資格。",
       eligibility.balance?.remaining === 0 ? 429 : 403,
     );
   }

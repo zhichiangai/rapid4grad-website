@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
   createEcpayCheckMacValue,
@@ -13,23 +13,6 @@ const migration = readFileSync(
   ),
   "utf8",
 );
-const ecpayProvider = readFileSync(
-  new URL("../lib/subscriptions/ecpay.ts", import.meta.url),
-  "utf8",
-);
-const checkoutRoute = readFileSync(
-  new URL("../app/api/billing/checkout/route.ts", import.meta.url),
-  "utf8",
-);
-const professorDashboard = readFileSync(
-  new URL("../app/professor/dashboard/page.tsx", import.meta.url),
-  "utf8",
-);
-const professorLabPage = readFileSync(
-  new URL("../app/professor/labs/[labId]/page.tsx", import.meta.url),
-  "utf8",
-);
-
 test("official ECPay checksum example matches", () => {
   const fields = {
     ChoosePayment: "ALL",
@@ -99,22 +82,8 @@ test("subscription RPCs remain service-only", () => {
   }
 });
 
-test("ECPay cancellation uses the documented endpoint and verifies the response", () => {
-  assert.match(
-    ecpayProvider,
-    /payment-stage\.ecpay\.com\.tw\/Cashier\/CreditCardPeriodAction/,
-  );
-  assert.match(
-    ecpayProvider,
-    /payment\.ecpay\.com\.tw\/Cashier\/CreditCardPeriodAction/,
-  );
-  assert.match(ecpayProvider, /const responseBody = await response\.text\(\)/);
-  assert.match(
-    ecpayProvider,
-    /verifyEcpayCheckMacValue\(payload, config\.hashKey, config\.hashIv\)/,
-  );
-  assert.match(ecpayProvider, /payload\.MerchantTradeNo !== providerSubscriptionId/);
-  assert.match(ecpayProvider, /payload\.RtnCode === "90100149"/);
+test("retired subscription gateways have no runnable handlers", () => {
+ for (const file of ["lib/subscriptions/ecpay.ts","app/api/webhooks/stripe/route.ts","app/api/billing/portal/route.ts"]) assert.equal(existsSync(file),false);
 });
 
 test("paid provider subscriptions only allow a controlled Standard to Plus upgrade", () => {
@@ -132,22 +101,6 @@ test("paid provider subscriptions only allow a controlled Standard to Plus upgra
   );
 });
 
-test("checkout always retires Standard and cancels its active schedule first", () => {
-  assert.match(checkoutRoute, /if \(result\.isUpgrade\)/);
-  assert.match(
-    checkoutRoute,
-    /if \(result\.requiresProviderCancellation\) \{[\s\S]*?await provider\.cancelSubscription/,
-  );
-  const cancelPosition = checkoutRoute.indexOf(
-    "await provider.cancelSubscription(",
-  );
-  const preparePosition = checkoutRoute.indexOf(
-    '"prepare_professor_subscription_upgrade"',
-  );
-  assert.ok(cancelPosition >= 0);
-  assert.ok(preparePosition > cancelPosition);
-});
-
 test("idempotent checkout retries return every provider input field", () => {
   const reuseBranch = migration.match(
     /IF FOUND THEN[\s\S]*?'reused', TRUE[\s\S]*?END IF;/,
@@ -155,12 +108,5 @@ test("idempotent checkout retries return every provider input field", () => {
   assert.ok(reuseBranch);
   for (const field of ["productName", "planKey", "billingInterval"]) {
     assert.match(reuseBranch, new RegExp(`'${field}'`));
-  }
-});
-
-test("expired Professor subscriptions retain a read-only workspace", () => {
-  for (const source of [professorDashboard, professorLabPage]) {
-    assert.match(source, /const subscriptionMode: "functional" \| "read_only" \| "none"/);
-    assert.match(source, /currentSubscription\s*\?\s*"read_only"\s*:\s*"none"/);
   }
 });

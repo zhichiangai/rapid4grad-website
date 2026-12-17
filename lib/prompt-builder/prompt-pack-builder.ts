@@ -17,7 +17,7 @@ const STEP_IDS: PromptPackStepId[] = ["understand", "audit", "challenge", "impro
 const MATERIAL_LABELS: Record<MaterialType, string> = {
   slides: "研究簡報 / PPT",
   draft: "論文 / 草稿",
-  figures: "實驗結果 / 圖表",
+  figures: "研究發現 / 圖表",
   idea: "研究想法",
   progress: "Meeting 進度",
   abstract: "摘要 / Abstract",
@@ -35,7 +35,7 @@ const STAGE_LABELS: Record<StudentStage, string> = {
 const CONCERN_LABELS: Record<ResearchConcern, string> = {
   motivation: "研究動機",
   gap: "研究缺口與 Novelty",
-  method: "方法與實驗設計",
+  method: "研究方法與設計",
   control: "對照組",
   figure: "圖表解釋",
   overclaim: "過度延伸結論",
@@ -54,29 +54,29 @@ function contextBlock(input: PromptPackInput) {
     prefs?.preferredStyle ? `- 教授偏好風格：${prefs.preferredStyle}` : "",
     prefs?.customNote ? `- 其他備忘：${prefs.customNote}` : "",
   ].filter(Boolean).join("\n") || "未提供教授偏好，請用一般嚴謹學術審查標準。";
-  return `研究任務：${TASK_LABELS_V3[input.researchTask]}\n研究材料：${MATERIAL_LABELS[input.materialType]}${stage}\n核心關注：${concerns}\n\n【我的補充情境】\n${context || "未提供額外情境。\n請根據我提供的研究材料判斷；\n如果資訊不足，先指出缺少哪些資訊，不要自行猜測。"}\n\n【指導教授偏好】\n${preferenceLines}`;
+  return `研究任務：${TASK_LABELS_V3[input.researchTask]}\n研究內容：${MATERIAL_LABELS[input.materialType]}${stage}\n核心關注：${concerns}\n\n【我的補充情境】\n${context || "未提供額外情境。\n請根據我提供的研究內容判斷；\n如果資訊不足，先指出缺少哪些資訊，不要自行猜測。"}\n\n【指導教授偏好】\n${preferenceLines}`;
 }
 
 function taskDepth(task: ResearchTask, step: PromptPackStepId) {
   const depth: Record<ResearchTask, Record<PromptPackStepId, string>> = {
     meeting: {
-      understand: "建立研究問題、假說、方法、對照組、結果、圖表、解釋與結論地圖。",
-      audit: "逐項檢查 Research question、Hypothesis、Method、Control、Result、Figure、Interpretation、Conclusion，找出 3-5 個最危險問題。",
-      challenge: "至少提出 10 個教授可能追問，分 High、Medium、Low，優先納入教授偏好。",
+      understand: "整理研究問題、方法、核心主張、依據與限制。",
+      audit: "逐項檢查 研究問題、方法、論證、證據與解釋，找出 3-5 個最危險問題。",
+      challenge: "先提出最重要的一個教授可能追問，分 High、Medium、Low，優先納入教授偏好。",
       improve: "針對高風險問題提供回答策略、不能宣稱的內容、證據不足時的誠實回答與缺少證據清單。",
       finish: "整理 30 分鐘 Must Fix、Should Fix、Can Ignore，並提供 60 秒開場說法。",
     },
     defense: {
-      understand: "建立 Novelty、Method validity、Control、Statistics、Evidence、Overclaim、Limitation、Contribution 地圖。",
-      audit: "逐項稽核 Novelty、方法有效性、對照組、統計、證據、過度宣稱、限制與貢獻。",
-      challenge: "提出至少 20 個口委問題，分類 Fundamental、Method、Result、Interpretation、Contribution、Limitation。",
+      understand: "建立 Novelty、Method validity、Evidence、Overclaim、Limitation、Contribution 地圖。",
+      audit: "逐項稽核 Novelty、方法有效性、證據、過度宣稱、限制與貢獻。",
+      challenge: "先提出一個口委問題，分類 Fundamental、Method、Result、Interpretation、Contribution、Limitation。",
       improve: "一次只提出一個委員問題，等待我的回答後再繼續，不要一次替我寫完整口試對話。",
       finish: "整理口試前 Critical、Important、Optional 三層準備清單與不足證據。",
     },
     submission: {
       understand: "建立 Manuscript Map：Research Question、Gap、Method、Key Results、Main Claim、Contribution。",
       audit: "建立 Claim-Evidence Matrix，欄位為 Claim、Evidence、Evidence Location、Strength、Risk、Recommended Fix。",
-      challenge: "檢查 Figure、Table、Caption、Text、Conclusion 是否一致，指出互相衝突的位置。",
+      challenge: "僅在有圖表時檢查 Figure、Table、Caption、Text、Conclusion 是否一致，指出互相衝突的位置。",
       improve: "以 Reviewer #2 角度提出至少 10 個 Major/Minor concerns，並逐項給可執行修正。",
       finish: "整理投稿前 Critical、Important、Optional polishing 三層清單。",
     },
@@ -89,7 +89,7 @@ function taskDepth(task: ResearchTask, step: PromptPackStepId) {
     },
     presentation: {
       understand: "建立 Slide Story Map：Purpose、Key Message、Connection to next slide。",
-      audit: "檢查每張圖的 Axis、Legend、Units、Caption、Trend、Comparison、Statistical indication、Conclusion support。",
+      audit: "僅在有圖時檢查每張圖的 Axis、Legend、Units、Caption、Trend、Comparison、Statistical indication、Conclusion support。",
       challenge: "逐頁列出 Keep、Change、Remove、Add 與理由，找出故事線失焦處。",
       improve: "為每頁提供 20-60 秒口語稿，不要只是照讀投影片。",
       finish: "提出至少 10 個教授問題，包含 Why asked、Risk、Answer strategy。",
@@ -102,7 +102,7 @@ function taskDepth(task: ResearchTask, step: PromptPackStepId) {
       finish: "整理最小可行修正清單與後續驗證順序。",
     },
     other: {
-      understand: "先從材料中辨識研究問題、核心主張、證據與尚未定義的背景。",
+      understand: "先從內容中辨識研究問題、核心主張、證據與尚未定義的背景。",
       audit: "對研究設計、邏輯、證據、圖表與結論做完整風險掃描。",
       challenge: "提出不同角色可能提出的關鍵問題並標示優先順序。",
       improve: "將問題轉成具體、可驗證且不捏造資料的改善建議。",
@@ -112,20 +112,22 @@ function taskDepth(task: ResearchTask, step: PromptPackStepId) {
   return depth[task][step];
 }
 
-function platformRules(platform: PromptPlatform) {
-  if (platform === "chatgpt") return "使用 Markdown 標題、檢查清單、證據位置表格與優先級；challenge 階段一次問一題並等待回答。";
-  if (platform === "claude") return "使用 <context>、<task>、<evidence_rules>、<output_format> 區段；先列 evidence，再做推論；不要要求或輸出隱藏 chain of thought。";
-  if (platform === "gemini") return "先輸出 File Map，再檢視文字、PDF、簡報、figure、table、caption 與視覺趨勢；不可只做 OCR，要做跨檔案一致性檢查。";
-  return "採用反方壓力測試；每項問題標記 A 直接證據、B 推論、C 未支持、D 攻擊點、E 修正；語氣專業直接，不要無禮。";
+export function platformRules(platform:PromptPlatform){
+return {
+chatgpt:"先給最優先的一項建議，附可檢查的完成標準。若要演練，每次只問一題，等我回答。",
+gemini:"先辨識實際提供的來源。多份內容才交叉比對，標示各自段落與分歧。有圖像時才比對圖文，沒有附件就直接處理貼文。",
+claude:"<evidence>先找出支持主張的最短原文並標示位置，找不到就標記缺口。</evidence><review>區分作者觀點與你的推論。修改時保留我的語氣。</review>",
+grok:"提出最合理的另一種解釋，說明哪項依據能區分兩者。僅在我明確允許且可搜尋時查外部來源，附可核實連結，未搜尋就註明。"
+}[platform]
 }
-
+export const methodRule="依研究方法調整判準。文本看語境與詮釋，質性看訪談與編碼，量化看樣本與變項，實驗看設計與再現性，模擬看假設與驗證，創作看理念與評估。只檢查適用項目。方法不明先從內容判斷，必要時只追問一題。沒有內容就先等我提供。";
 function sharedRules() {
-  return "不得捏造資料、實驗或結果；清楚區分事實與推論；明確指出缺少資訊；引用 Page/Figure/Table/Section 位置；依重要性排序；建議必須可執行；使用繁體中文並保留必要學術英文；直接指出證據與結論衝突。";
+  return methodRule+"不得捏造資料、實驗或結果；清楚區分事實與推論；明確指出缺少資訊；依現有資料標明段落、頁碼或作品位置；依重要性排序；建議必須可執行；使用繁體中文並保留必要學術英文；直接指出證據與結論衝突。";
 }
 
 function buildStepPrompt(input: PromptPackInput, platform: PromptPlatform, step: PromptPackStepId) {
   const stepInfo = STEP_LABELS[step];
-  return `${platform === "claude" ? "<context>" : "# Role"}\n你是 ${PLATFORM_LABELS[platform]} 上的 RAPID Research Copilot，負責嚴謹的學術研究檢查。\n${platform === "claude" ? "</context>" : ""}\n\n${platform === "claude" ? "<task>" : "# Context"}\n${contextBlock(input)}\n\n${platform === "claude" ? "</task>\n<evidence_rules>" : "# Task"}\n目前步驟：${stepInfo.title}。${stepInfo.description}\n${taskDepth(input.researchTask, step)}\n${platformRules(platform)}\n${sharedRules()}\n如果已有前一步分析，請在其基礎上繼續；如果沒有，請直接分析我附上的材料。\n${platform === "claude" ? "</evidence_rules>\n<output_format>" : "# Output"}\n先給結論摘要，再給證據位置、風險等級、推理依據與可執行下一步。資訊不足時建立「待確認事項」而不是猜測。${platform === "claude" ? "\n</output_format>" : ""}`;
+  return `${platform === "claude" ? "<context>" : "# Role"}\n你是 ${PLATFORM_LABELS[platform]} 上的 RAPID Research Copilot，負責嚴謹的學術研究檢查。\n${platform === "claude" ? "</context>" : ""}\n\n${platform === "claude" ? "<task>" : "# Context"}\n${contextBlock(input)}\n\n${platform === "claude" ? "</task>\n<evidence_rules>" : "# Task"}\n目前步驟：${stepInfo.title}。${stepInfo.description}\n${taskDepth(input.researchTask, step)}\n${platformRules(platform)}\n${sharedRules()}\n如果已有前一步分析，請在其基礎上繼續；如果沒有，請直接分析我附上的內容。\n${platform === "claude" ? "</evidence_rules>\n<output_format>" : "# Output"}\n整理結論摘要、證據位置、風險等級、推理依據與可執行下一步。資訊不足時建立「待確認事項」而不是猜測。${platform === "claude" ? "\n</output_format>" : ""}`;
 }
 
 function buildSetupPrompt(input: PromptPackInput, platform: PromptPlatform) {

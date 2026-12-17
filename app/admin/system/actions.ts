@@ -1,7 +1,7 @@
 "use server";
 import { createHash } from "node:crypto";
 import { requireAdminContext } from "@/lib/admin/authorization";
-import { canRestore, type Run } from "@/lib/admin/backups";
+import { canRestore, retainedRuns, type Run } from "@/lib/admin/backups";
 const path = "/admin/system";
 const url =
   "https://api.github.com/repos/zhichiangai/rapid4grad-website/actions/workflows/rapid-backup.yml";
@@ -10,7 +10,7 @@ function demo() {
     !process.env.VERCEL &&
     process.env.RAPID_ENV === "local" &&
     process.env.RAPID_TOOLS_PREVIEW === "1" &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54997"
+    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54998"
   );
 }
 async function call(input?: { source: string; actor: string }) {
@@ -24,7 +24,7 @@ async function call(input?: { source: string; actor: string }) {
   )
     throw Error();
   const response = await fetch(
-    (local ? "http://127.0.0.1:54997" : url) +
+    (local ? "http://127.0.0.1:54998" : url) +
       (input ? "/dispatches" : "/runs?branch=main&per_page=100"),
     {
       cache: "no-store",
@@ -54,7 +54,7 @@ async function list(): Promise<Run[]> {
     conclusion: string | null;
     status: string;
   };
-  return data.workflow_runs.flatMap((e: Event) => {
+  return retainedRuns(data.workflow_runs.flatMap((e: Event) => {
     const m = /^rapid (daily|manual|restore-(\d+)) /.exec(e.display_title);
     return m
       ? [
@@ -66,7 +66,7 @@ async function list(): Promise<Run[]> {
           },
         ]
       : [];
-  });
+  }));
 }
 export async function backupStatus() {
   await requireAdminContext(path);

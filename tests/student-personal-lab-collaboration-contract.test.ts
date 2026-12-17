@@ -6,17 +6,10 @@ const read = (path: string) => fs.readFileSync(path, "utf8");
 
 test("Student capability resolver keeps Personal navigation independent from Lab subscription", () => {
   const resolver = read("lib/student/capabilities.ts");
-  assert.match(resolver, /personal:/);
-  assert.match(resolver, /weekly: true/);
-  assert.match(resolver, /meetings: true/);
-  assert.match(resolver, /actions: true/);
-  assert.match(resolver, /thesis: true/);
-  assert.match(resolver, /graduationRisk: true/);
-  assert.match(resolver, /advisorProfile: true/);
-  assert.match(resolver, /aiNavigator: true/);
-  assert.match(resolver, /canOpenLearningCenter: true/);
-  assert.match(resolver, /isFunctionalSubscription/);
-  assert.match(resolver, /canShareWeekly/);
+  assert.match(resolver, /personal_audit_balance/);
+  assert.match(resolver, /canOpenLearningCenter:true/);
+  assert.doesNotMatch(resolver, /isFunctionalSubscription|lab_memberships/);
+  assert.doesNotMatch(resolver, /canShareWeekly/);
   assert.match(resolver, /canUsePdfAudit/);
 });
 
@@ -55,29 +48,29 @@ test("Meeting and Action RLS preserve Personal ownership and gate Lab scope", ()
   assert.match(migration, /created_by = \(SELECT auth\.uid\(\)\)/);
 });
 
-test("Weekly UI exposes explicit Lab sharing instead of blocking Personal use", () => {
+test("weekly entries are always private", () => {
   const form = read("components/student/WeeklyCheckInForm.tsx");
   const page = read("app/dashboard/weekly-check-in/page.tsx");
   const actions = read("app/dashboard/weekly-check-in/actions.ts");
-  assert.match(form, /name="share_to_lab"/);
-  assert.match(form, /canShareLab/);
-  assert.match(page, /canShareLab/);
+  assert.doesNotMatch(form, /name="share_to_lab"/);
+  assert.doesNotMatch(form, /canShareLab/);
+  assert.doesNotMatch(page, /canShareLab/);
   assert.match(actions, /shareToLab/);
-  assert.match(actions, /labId : null/);
+  assert.match(actions, /lab_id: null/);
   assert.match(actions, /onConflict: "student_user_id,week_start"/);
 });
 
-test("Meeting UX has a Personal context and only enables Lab context for functional Lab", () => {
+test("Meeting UX has a Personal context and hides Lab scheduling", () => {
   const form = read("components/meetings/MeetingScheduleForm.tsx");
   const center = read("components/meetings/MeetingCenter.tsx");
   const actions = read("app/dashboard/meetings/actions.ts");
   assert.match(form, /name="meeting_context"/);
   assert.match(form, /personal/);
   assert.match(form, /functional/);
-  assert.match(center, /Personal 模式/);
+  assert.doesNotMatch(center, /Personal 模式/);assert.doesNotMatch(form,/value="lab"/);
   assert.match(actions, /meetingContext/);
   assert.match(actions, /personal/);
-  assert.match(actions, /canCreateLabMeeting/);
+  assert.match(actions, /meeting\.lab_id\) return failure/);
 });
 
 test("Student Actions allow Personal rows while preserving Lab write checks", () => {
@@ -85,17 +78,18 @@ test("Student Actions allow Personal rows while preserving Lab write checks", ()
   const actions = read("app/dashboard/actions/actions.ts");
   const page = read("app/dashboard/actions/page.tsx");
   assert.match(center, /action\.lab_id === null/);
-  assert.match(center, /action\.lab_id === activeLabId/);
-  assert.match(actions, /canManageLabActions/);
-  assert.match(actions, /else if \(meeting\.lab_id\)/);
-  assert.match(page, /canWrite=\{capabilities\.personal\.actions\}/);
+  assert.doesNotMatch(center, /activeLabId/);
+  assert.match(actions, /current\.lab_id \|\|/);
+  assert.match(actions, /meeting\.lab_id \|\|/);
+  assert.match(page, /canWrite/);
+  assert.match(page, /context\.profile\.role !== "student"/);
 });
 
-test("Student navigation hides Lab-only PDF audit links without the capability", () => {
+test("Audit access moves into the toolbox", () => {
   const navigation = read("components/workspace/StudentWorkspaceNavigation.tsx");
   const layout = read("app/dashboard/layout.tsx");
-  assert.match(navigation, /canUsePdfAudit/);
-  assert.match(navigation, /ai-audit/);
+  assert.match(layout, /canUsePdfAudit/);
+  assert.doesNotMatch(navigation, /ai-audit/);assert.match(read("components/ai-command/QuickPrompt.tsx"),/ai-audit/);
   assert.match(layout, /resolveStudentCapabilities/);
   assert.match(layout, /capabilities/);
 });
@@ -107,6 +101,6 @@ test("Personal domain records explicitly support a nullable Lab scope", () => {
   const actionData = read("lib/meeting-actions/action-data.ts");
   assert.match(meetingDomain, /lab_id: string \| null/);
   assert.match(actionDomain, /lab_id: string \| null/);
-  assert.match(meetingData, /filter\(\(labId\): labId is string => Boolean\(labId\)\)/);
-  assert.match(actionData, /filter\(\(labId\): labId is string => Boolean\(labId\)\)/);
+  assert.match(meetingData, /\.is\("lab_id",\s*null\)/);
+  assert.match(actionData, /\.is\("lab_id",\s*null\)/);
 });

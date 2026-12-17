@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getActiveApiUser } from "@/lib/auth/authorization";
-import { assertStudentMeeting, parseAnalysis } from "@/lib/meeting-intelligence/server";
+import { parseAnalysis } from "@/lib/meeting-intelligence/server";
 
 type SelectedAction = { title?: unknown; dueDate?: unknown; selected?: unknown };
 
@@ -16,31 +16,7 @@ export async function POST(request: Request) {
   if (error || !intelligence || intelligence.status !== "draft") return NextResponse.json({ success: false, error: "INTELLIGENCE_NOT_AVAILABLE" }, { status: 400 });
   const analysis = parseAnalysis(intelligence.analysis);
   if (!analysis) return NextResponse.json({ success: false, error: "ANALYSIS_NOT_READY" }, { status: 400 });
-  try {
-    const meeting = await assertStudentMeeting(supabase, auth.context.user.id, intelligence.meeting_id);
-    const summary = typeof body.summary === "string" && body.summary.trim() ? body.summary.trim().slice(0, 3000) : analysis.summary;
-    const decisions = typeof body.decisions === "string" ? body.decisions.trim().slice(0, 3000) : analysis.decisions.join("\n");
-    const { error: meetingError } = await supabase.from("meetings").update({ summary, decisions: decisions || null, status: meeting.status === "scheduled" ? "completed" : meeting.status }).eq("id", meeting.id).eq("student_user_id", auth.context.user.id).eq("created_by", auth.context.user.id);
-    if (meetingError) throw new Error("MEETING_CONFIRM_FAILED");
-    const selected = Array.isArray(body.actions) ? body.actions as SelectedAction[] : [];
-    const actions = selected.filter((item) => item.selected === true).map((item) => ({
-      meeting_id: meeting.id,
-      lab_id: meeting.lab_id,
-      student_user_id: auth.context.user.id,
-      title: typeof item.title === "string" ? item.title.trim().slice(0, 500) : "",
-      owner_type: "student",
-      owner_user_id: auth.context.user.id,
-      due_date: typeof item.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : null,
-      status: "todo",
-    })).filter((item) => item.title);
-    if (actions.length) {
-      const { error: actionError } = await supabase.from("meeting_actions").insert(actions);
-      if (actionError) throw new Error("MEETING_ACTION_CONFIRM_FAILED");
-    }
-    const { error: intelligenceError } = await supabase.from("meeting_intelligence").update({ status: "confirmed", user_edited: Boolean(body.summary || body.decisions), confirmed_at: new Date().toISOString() }).eq("id", intelligence.id).eq("student_user_id", auth.context.user.id);
-    if (intelligenceError) throw new Error("INTELLIGENCE_CONFIRM_FAILED");
-    return NextResponse.json({ success: true, message: "✓ Meeting 與選取的下一步已確認" });
-  } catch (confirmError) {
-    return NextResponse.json({ success: false, error: confirmError instanceof Error ? confirmError.message : "CONFIRM_FAILED" }, { status: 400 });
-  }
+  const chosen = Array.isArray(body.actions) ? body.actions.map((a: SelectedAction) => a?.selected === true) : [];
+  const result = await supabase.rpc("confirm_study_meeting",{draft:intelligence.id, chosen});
+  return result.error ? NextResponse.json({success:false,error:"無法寫入，請重新整理後確認。"},{status:409}) : NextResponse.json({success:true});
 }

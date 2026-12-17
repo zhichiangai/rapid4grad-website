@@ -59,7 +59,7 @@ export type CreateCheckoutInput = {
 export type ProductType =
   | "course"
   | "ai_credits"
-  | "professor_subscription"
+
   | "consultation"
   | "bundle";
 

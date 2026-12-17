@@ -10,10 +10,6 @@ function isAdminPath(pathname: string) {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-function isProfessorPath(pathname: string) {
-  return pathname === "/professor" || pathname.startsWith("/professor/");
-}
-
 export async function middleware(request: NextRequest) {
   assertEnvironmentSafety();
   let supabaseResponse = NextResponse.next({
@@ -50,13 +46,20 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isProtected = isProtectedPath(pathname) || isAdminPath(pathname) || isProfessorPath(pathname);
+  function redirectWithinSite(url: typeof request.nextUrl){
+    const local=process.env.NEXT_PUBLIC_SITE_URL;
+    if(process.env.RAPID_ENV==="local" && local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local) && request.headers.get("host")===new URL(local).host){
+      return NextResponse.redirect(new URL(url.pathname+url.search,local));
+    }
+    return NextResponse.redirect(url);
+  }
+  const isProtected = isProtectedPath(pathname) || isAdminPath(pathname);
 
   if (!user && isProtected) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = isAdminPath(pathname) ? "/admin-login" : "/login";
-    redirectUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(redirectUrl);
+    redirectUrl.searchParams.set("next", pathname + request.nextUrl.search);
+    return redirectWithinSite(redirectUrl);
   }
 
   if (!user) {
@@ -73,44 +76,26 @@ export async function middleware(request: NextRequest) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("error", "profile_unavailable");
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithinSite(redirectUrl);
   }
 
-  if (profile.account_status !== "active") {
+  if (profile.account_status !== "active" || profile.role === "professor") {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/account-suspended";
     redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithinSite(redirectUrl);
   }
 
   if (isAdminPath(pathname) && profile.role !== "admin") {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = profile.role === "professor" ? "/professor/dashboard" : "/dashboard";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
-  }
-
-  if (isProfessorPath(pathname)) {
-    if (profile.role === "student") {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/dashboard";
-      redirectUrl.search = "";
-      return NextResponse.redirect(redirectUrl);
-    }
-  }
-
-  if (isProtectedPath(pathname)) {
-    if (profile.role === "professor" && pathname.startsWith("/dashboard")) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/professor/dashboard";
-      redirectUrl.search = "";
-      return NextResponse.redirect(redirectUrl);
-    }
+    return new NextResponse(
+      '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>需要管理員權限</title><body style="background:#020617;color:#f1f5f9;font-family:sans-serif;text-align:center;padding:18vh 1rem"><h1>需要管理員權限</h1><p>你的學生帳號可以繼續使用研究工作台。</p><a style="color:#a5f3fc" href="/dashboard">回研究工作台 →</a></body></html>',
+      {status:403,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store"}}
+    );
   }
 
   return supabaseResponse;
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*", "/professor/:path*"],
+  matcher: ["/dashboard/:path*", "/admin/:path*"],
 };

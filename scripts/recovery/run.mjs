@@ -1,3 +1,4 @@
+import { rotate } from "./retention.mjs";
 import { execFileSync } from "node:child_process";
 import { encrypt, decrypt } from "./crypto.mjs";
 import { verifyArchive, isolatedRestore } from "./restore.mjs";
@@ -179,6 +180,8 @@ async function main() {
         Number(marked.size) === bytes.length,
     );
     console.log("Drive verified", id, bytes.length);
+    stage = "retention";
+    await rotate(http,headers,folder,file.id);
     return;
   }
   stage = "isolated PostgreSQL restore";

@@ -16,10 +16,10 @@ test("Weekly Check-in keeps ownership fields server-derived", () => {
   const actions = readFileSync(`${root}/app/dashboard/weekly-check-in/actions.ts`, "utf8");
   assert.match(actions, /context\.user\.id/);
   assert.match(actions, /getTaipeiMonday\(\)/);
-  assert.match(actions, /resolveStudentCapabilities/);
+  assert.match(actions, /lab_id: null/);
   assert.match(actions, /share_to_lab/);
   assert.match(actions, /existingResult/);
-  assert.match(actions, /既有的 Lab 協作紀錄/);
+  assert.match(actions, /這筆歷史紀錄已封存/);
   assert.doesNotMatch(actions, /formData\.get\(["'](?:lab_id|student_user_id|week_start)["']\)/);
   assert.match(actions, /onConflict: "student_user_id,week_start"/);
 });
@@ -38,7 +38,7 @@ test("Weekly Check-in UI uses semantic radio groups and safe error messages", ()
   assert.match(form, /has-\[:checked\]:border-red/);
   assert.match(form, /has-\[:checked\]:border-blue/);
   assert.match(actions, /儲存失敗，請稍後再試/);
-  assert.match(navigation, /weekly-check-in/);
+  assert.doesNotMatch(navigation, /weekly-check-in/);
 });
 
 test("Dashboard exposes only the current weekly status and balanced core tools", () => {

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  distDir: process.env.RAPID_TOOLS_PREVIEW==="1"?".next-ops":process.env.RAPID_SIMPLE_PREVIEW==="1"?".next-simple":".next",
 };
 
 export default nextConfig;

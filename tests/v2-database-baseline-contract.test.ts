@@ -7,7 +7,7 @@ function readMigration(filename: string): string {
   return readFileSync(
     fileURLToPath(new URL(`../supabase/migrations/${filename}`, import.meta.url)),
     "utf8",
-  );
+  ).replace(/\r\n/g,"\n");
 }
 
 const labs = readMigration("005_labs_subscriptions_and_seats.sql");

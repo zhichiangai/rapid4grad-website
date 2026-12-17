@@ -48,13 +48,12 @@ test("safe next accepts only same-site relative paths", () => {
 
 test("workspace fallback remains role-specific", () => {
   assert.equal(getDefaultWorkspacePath("student"), "/dashboard");
-  assert.equal(getDefaultWorkspacePath("professor"), "/professor/dashboard");
+  assert.equal(getDefaultWorkspacePath("professor"), "/account-suspended");
   assert.equal(getDefaultWorkspacePath("admin"), "/admin");
   assert.deepEqual(getAvailableWorkspaces("student"), ["student"]);
-  assert.deepEqual(getAvailableWorkspaces("professor"), ["professor"]);
+  assert.deepEqual(getAvailableWorkspaces("professor"), []);
   assert.deepEqual(getAvailableWorkspaces("admin"), [
     "student",
-    "professor",
     "admin",
   ]);
 });
@@ -66,7 +65,8 @@ test("email login preserves native Supabase auth and the existing workspace rout
   assert.match(loginPage, /name="password"/);
   assert.match(loginPage, /autoComplete="current-password"/);
   assert.match(loginPage, /使用 Google 登入/);
-  assert.match(loginPage, /href="\/signup"/);
+  assert.match(loginPage, /href=\{signupUrl\}/);
+  assert.ok(loginPage.includes('"/signup?next=" + encodeURIComponent(next)'));
   assert.match(emailLoginRoute, /auth\.signInWithPassword/);
   assert.match(emailLoginRoute, /getDefaultWorkspacePath\(profile\?\.role\)/);
   assert.match(emailLoginRoute, /isSafeNextPath\(rawNextPath\)/);

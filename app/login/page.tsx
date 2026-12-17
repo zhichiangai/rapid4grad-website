@@ -15,6 +15,7 @@ function getSafeNextPath() {
 }
 
 export default function LoginPage() {
+  const [signupUrl, setSignupUrl] = useState("/signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -22,6 +23,8 @@ export default function LoginPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
+    const next = getSafeNextPath();
+    if (next) setSignupUrl("/signup?next=" + encodeURIComponent(next));
     const query = new URLSearchParams(window.location.search);
     const error = query.get("error");
     if (error) {
@@ -187,7 +190,7 @@ export default function LoginPage() {
           還沒有帳號？{" "}
           <Link
             className="font-semibold text-cyan-300 hover:text-cyan-200"
-            href="/signup"
+            href={signupUrl}
           >
             建立學生帳號
           </Link>

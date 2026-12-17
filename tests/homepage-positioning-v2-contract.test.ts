@@ -9,20 +9,8 @@ test("Homepage positions RAPID as a student-first graduate navigation system", (
   const route = read("app/page.tsx");
 
   assert.match(route, /HomepagePositioning/);
-  assert.match(page, /Graduate Navigation System/);
-  assert.match(page, /研究生的/);
-  assert.match(page, /畢業導航系統/);
-  assert.match(page, /開始研究狀態診斷/);
-  assert.match(page, /href="\/quiz"/);
-  assert.match(page, /登入研究工作台/);
-  assert.match(page, /Weekly/);
-  assert.match(page, /Meeting/);
-  assert.match(page, /Actions/);
-  assert.match(page, /Thesis/);
-  assert.match(page, /Risk/);
-  assert.match(page, /研究生的 Research Workspace/);
-  assert.match(page, /Professor Supervision/);
-  assert.match(page, /AI 是研究流程中的工具/);
+  for(const term of ["Meeting","防電","之強學長","研究工作台","線上課程","證據鏈","候補"])assert.ok(page.includes(term));
+  assert.doesNotMatch(page,/Professor Supervision|consultation|professor|lab-join/);
   assert.doesNotMatch(page, /Academic AI Command Builder[\s\S]{0,120}h1/);
   assert.doesNotMatch(page, /畢業率|畢業機率|保證畢業|testimonial|使用者數/);
 });

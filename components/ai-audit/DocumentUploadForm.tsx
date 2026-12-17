@@ -42,7 +42,7 @@ type DocumentUploadFormProps = {
   remainingPdfAudits: number;
   previewMode?: boolean;
   onPreviewNavigate?: (
-    href: "/dashboard/lab-join" | "/dashboard/ai-command",
+    href: "/dashboard/ai-command",
   ) => void;
 };
 
@@ -226,18 +226,16 @@ export function DocumentUploadForm({
       <div className="rounded-[2rem] border border-amber-300/20 bg-amber-400/10 p-6 text-amber-50">
         <h2 className="text-xl font-semibold">目前無法上傳 PDF</h2>
         <p className="mt-3 text-sm leading-7 text-amber-100/90">
-          {reason ?? "需要 active student membership、有效 Lab 訂閱與剩餘共用額度。"}
+          {reason ?? "需要購課及個人點數。"}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           {previewMode ? (
             <>
-              <button type="button" onClick={() => onPreviewNavigate?.("/dashboard/lab-join")} className="rounded-2xl bg-amber-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-200">加入 Professor Lab</button>
-              <button type="button" onClick={() => onPreviewNavigate?.("/dashboard/ai-command")} className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.08]">改用 Phase 1 AI 指令產生器</button>
+              <button type="button" onClick={() => onPreviewNavigate?.("/dashboard/ai-command")} className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.08]">改用 AI 指令產生器</button>
             </>
           ) : (
             <>
-              <Link href="/dashboard/lab-join" className="rounded-2xl bg-amber-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-200">加入 Professor Lab</Link>
-              <Link href="/dashboard/ai-command" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.08]">改用 Phase 1 AI 指令產生器</Link>
+              <Link href="/dashboard/ai-command" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.08]">改用 AI 指令產生器</Link>
             </>
           )}
         </div>
@@ -261,13 +259,13 @@ export function DocumentUploadForm({
           </p>
         </div>
         <span className="rounded-full border border-cyan-300/20 bg-cyan-400/10 px-4 py-2 text-sm font-medium text-cyan-100">
-          Lab 共用剩餘額度：{remainingPdfAudits}
+          個人剩餘額度：{remainingPdfAudits}
         </span>
       </div>
 
       {previewMode ? (
         <p className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm leading-6 text-amber-50">
-          Admin Preview Mode：你可以選擇本機 PDF 並測試完整表單回饋，但系統不會上傳檔案、不會建立 metadata，也不會扣除 Lab 額度。
+          Admin Preview Mode：你可以選擇本機 PDF 並測試完整表單回饋，但系統不會上傳檔案、不會建立 metadata，也不會扣除 審查點數。
         </p>
       ) : null}
 

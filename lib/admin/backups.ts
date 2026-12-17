@@ -16,3 +16,10 @@ export function canRestore(runs: Run[], id: string, value: string) {
     (r) => eligible(r) && r.id === id && confirmation(r) === value.trim(),
   );
 }
+
+export function retainedRuns(runs: Run[]) {
+  const pin = "50127286377";
+  const day = (r: Run) => stamp(r.at).slice(0,10);
+  const dates = [...new Set(runs.filter(r => eligible(r) && r.id !== pin).map(day))].sort().slice(-5);
+  return runs.filter(r => !eligible(r) || r.id === pin || dates.includes(day(r)));
+}

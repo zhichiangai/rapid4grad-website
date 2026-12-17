@@ -27,7 +27,7 @@ export const MATERIAL_TYPE_OPTIONS: Array<{
 }> = [
   { value: "slides", label: "研究簡報 / PPT" },
   { value: "draft", label: "論文 / 草稿" },
-  { value: "figures", label: "實驗結果 / 圖表" },
+  { value: "figures", label: "研究發現 / 圖表" },
   { value: "idea", label: "研究想法" },
   { value: "progress", label: "Meeting 進度" },
   { value: "abstract", label: "摘要 / Abstract" },
@@ -40,7 +40,7 @@ export const RESEARCH_CONCERN_OPTIONS: Array<{
 }> = [
   { value: "motivation", label: "研究動機不夠清楚" },
   { value: "gap", label: "Novelty / Gap 不明確" },
-  { value: "method", label: "實驗設計可能有漏洞" },
+  { value: "method", label: "研究設計可能有漏洞" },
   { value: "control", label: "對照組不足" },
   { value: "figure", label: "圖表解釋不合理" },
   { value: "overclaim", label: "結論可能過度延伸" },
@@ -108,8 +108,8 @@ export const STUDENT_STAGE_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: "master_1", label: "碩一新生", description: "剛進實驗室，正在適應研究節奏與修課壓力。" },
-  { value: "master_2", label: "碩二衝刺生", description: "正在準備把題目、實驗與論文收斂成畢業成果。" },
+  { value: "master_1", label: "碩一新生", description: "剛開始研究生活，正在適應研究節奏與修課壓力。" },
+  { value: "master_2", label: "碩二衝刺生", description: "正在準備把題目、研究與論文收斂成畢業成果。" },
   { value: "master_3_plus", label: "碩三以上", description: "延畢邊緣，需要快速找出卡住的關鍵原因。" },
   { value: "phd", label: "博士班", description: "需要更嚴謹地處理研究貢獻、方法與論證鏈。" },
   { value: "part_time", label: "在職專班", description: "時間碎片化，需要提高 Meeting 與文件修改效率。" },
@@ -121,11 +121,11 @@ export const MEETING_CONTEXT_OPTIONS: Array<{
   description: string;
 }> = [
   { value: "one_on_one", label: "一對一指導教授會議", description: "預先模擬教授會追問的問題與邏輯漏洞。" },
-  { value: "group_meeting", label: "實驗室進度組會", description: "整理週報、進度簡報與同儕/老師可能追問。" },
+  { value: "group_meeting", label: "研究進度討論", description: "整理週報、進度簡報與同儕/老師可能追問。" },
   { value: "defense_rehearsal", label: "口試前預演", description: "用口委視角檢查研究貢獻、方法與限制。" },
   { value: "submission_check", label: "投稿前檢查", description: "確認摘要、圖表、結果與貢獻宣稱是否一致。" },
   { value: "draft_revision", label: "論文初稿修改", description: "針對章節邏輯、英文與段落結構做審查。" },
-  { value: "other", label: "其他研究討論", description: "適合特殊會議或臨時研究材料檢查。" },
+  { value: "other", label: "其他研究討論", description: "適合特殊會議或臨時研究內容檢查。" },
 ];
 
 export const PAIN_POINT_OPTIONS: Array<{

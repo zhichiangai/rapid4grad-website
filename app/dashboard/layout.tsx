@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { StudentWorkspaceNavigation } from "@/components/workspace/StudentWorkspaceNavigation";
 import { StudentWorkspaceCapabilitiesProvider } from "@/components/workspace/StudentWorkspaceCapabilitiesContext";
 import { requireStudentWorkspace } from "@/lib/auth/authorization";
@@ -12,9 +13,9 @@ export default async function DashboardLayout({
   const capabilities = await resolveStudentCapabilities(context.supabase, context.user.id);
 
   return (
-    <StudentWorkspaceCapabilitiesProvider value={{ hasActiveLab: capabilities.lab.hasActiveLab, canUsePdfAudit: capabilities.lab.canUsePdfAudit }}>
+    <StudentWorkspaceCapabilitiesProvider value={{ isAdmin:context.profile.role==="admin", canUsePdfAudit: capabilities.canUsePdfAudit }}>
       <div className="min-h-screen bg-slate-950 text-white">
-        <StudentWorkspaceNavigation capabilities={capabilities} />
+        <Suspense fallback={null}><StudentWorkspaceNavigation isAdmin={context.profile.role==="admin"} capabilities={capabilities} /></Suspense>
         {children}
       </div>
     </StudentWorkspaceCapabilitiesProvider>

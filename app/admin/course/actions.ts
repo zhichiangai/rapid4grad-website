@@ -8,7 +8,7 @@ import { isValidMuxPlaybackId } from "@/lib/course/mux";
 import { createMuxClient } from "@/lib/course/mux-server";
 
 const MODULE_KEYS = ["Research", "Application", "Presentation", "Interpersonal", "Direction"] as const;
-const ACCESS_LEVELS = ["public_preview", "lab_basic", "full_course"] as const;
+const ACCESS_LEVELS = ["public_preview", "full_course"] as const;
 const VIDEO_PROVIDERS = ["mux", "html5"] as const;
 
 function value(formData: FormData, key: string, max = 500) {

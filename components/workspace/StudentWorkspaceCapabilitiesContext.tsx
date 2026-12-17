@@ -3,12 +3,11 @@
 import { createContext, useContext } from "react";
 
 type StudentWorkspaceCapabilities = {
-  hasActiveLab: boolean;
+  isAdmin?:boolean;
   canUsePdfAudit: boolean;
 };
 
 const StudentWorkspaceCapabilitiesContext = createContext<StudentWorkspaceCapabilities>({
-  hasActiveLab: false,
   canUsePdfAudit: false,
 });
 

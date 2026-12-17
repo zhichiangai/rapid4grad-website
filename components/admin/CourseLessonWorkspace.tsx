@@ -7,9 +7,9 @@ import { archiveCourseLesson, createDraftCourseLesson, deleteDraftCourseLesson, 
 import MuxVideoUploader from "./MuxVideoUploader";
 
 type Course = { id: string; slug: string; title: string; is_published: boolean };
-type Lesson = { id: string; course_id: string; title: string; slug: string; module_key: string; description: string | null; access_level: "public_preview" | "lab_basic" | "full_course"; video_provider: string; video_external_id: string | null; video_asset_id: string | null; video_upload_id: string | null; video_status: string; material_url: string | null; sort_order: number; is_published: boolean; publication_state?: "draft" | "live" | "paused" | "archived"; pause_reason?: string | null };
+type Lesson = { id: string; course_id: string; title: string; slug: string; module_key: string; description: string | null; access_level: "public_preview" | "full_course"; video_provider: string; video_external_id: string | null; video_asset_id: string | null; video_upload_id: string | null; video_status: string; material_url: string | null; sort_order: number; is_published: boolean; publication_state?: "draft" | "live" | "paused" | "archived"; pause_reason?: string | null };
 const modules = { Research: "Research｜研究", Application: "Application｜應用", Presentation: "Presentation｜表達", Interpersonal: "Interpersonal｜互動", Direction: "Direction｜方向" };
-const accesses = { public_preview: "公開試看", lab_basic: "Lab 課程", full_course: "完整課程" };
+const accesses = { public_preview: "公開試看", full_course: "完整課程" };
 const videoLabels: Record<string, string> = { empty: "尚未上傳", uploading: "處理中", processing: "處理中", ready: "可播放", errored: "需要處理" };
 const videoStyles: Record<string, string> = { empty: "border-white/15 bg-white/[0.04] text-slate-300", uploading: "border-amber-300/25 bg-amber-300/10 text-amber-100", processing: "border-amber-300/25 bg-amber-300/10 text-amber-100", ready: "border-emerald-300/25 bg-emerald-300/10 text-emerald-100", errored: "border-red-300/25 bg-red-300/10 text-red-100" };
 
@@ -19,7 +19,7 @@ export default function CourseLessonWorkspace({ courses, lesson, isNewMode, defa
   const [courseId, setCourseId] = useState(lesson?.course_id ?? courses[0]?.id ?? "");
   const [title, setTitle] = useState(lesson?.title ?? "");
   const [moduleKey, setModuleKey] = useState(lesson?.module_key ?? "Research");
-  const [accessLevel, setAccessLevel] = useState<keyof typeof accesses>(lesson?.access_level ?? "public_preview");
+  const [accessLevel, setAccessLevel] = useState<Lesson["access_level"]>(lesson?.access_level ?? "public_preview");
   const [description, setDescription] = useState(lesson?.description ?? "");
   const [materialUrl, setMaterialUrl] = useState(lesson?.material_url ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -42,8 +42,8 @@ export default function CourseLessonWorkspace({ courses, lesson, isNewMode, defa
   const videoStatus = lesson?.video_status ?? "empty";
   const videoLabel = videoLabels[videoStatus] ?? videoStatus;
   const learnerSurface = selectedCourse?.slug === "rapid4grad-core" && selectedCourse.is_published ? "課程學習中心 /learn" : "目前這個課程尚未配置學生端入口";
-  const audience = accessLevel === "public_preview" ? "公開試看" : accessLevel === "lab_basic" ? "Lab 課程" : "完整課程";
-  const audienceHelp = accessLevel === "public_preview" ? "可依現有公開試看規則觀看。" : accessLevel === "lab_basic" ? "限具有效 Lab 權限的使用者。" : "限具完整課程權限的使用者。";
+  const audience = accessLevel === "public_preview" ? "公開試看" : "完整課程";
+  const audienceHelp = accessLevel === "public_preview" ? "可依現有公開試看規則觀看。" : "限具完整課程權限的使用者。";
   const ensureDraft = async (file?: File) => {
     if (lessonId) return lessonId;
     setError(null);

@@ -6,7 +6,6 @@ import { formatTaipeiMeetingDateTime, parseTaipeiDateTimeLocal } from "../lib/me
 
 const actionSource = readFileSync("app/dashboard/meetings/actions.ts", "utf8");
 const pageSource = readFileSync("app/dashboard/meetings/page.tsx", "utf8");
-const professorPageSource = readFileSync("app/professor/labs/[labId]/meetings/page.tsx", "utf8");
 const migrationSource = readFileSync("supabase/migrations/20260830064359_add_professor_supervision_data_v1.sql", "utf8");
 
 test("Taipei datetime-local converts to UTC and formats back consistently", () => {
@@ -37,7 +36,6 @@ test("meeting mutations stay behind server actions and preserve lifecycle bounda
   assert.match(actionSource, /status = "canceled"/);
   assert.doesNotMatch(actionSource, /\.from\("meetings"\)\.delete/);
   assert.doesNotMatch(pageSource, /createClient\(\)/);
-  assert.doesNotMatch(professorPageSource, /createV2AdminClient/);
 });
 
 test("completed meetings always retain a non-empty summary", () => {
@@ -61,10 +59,8 @@ test("frozen RLS keeps meeting identity immutable and restricts supervisor write
 
 test("Meeting Center keeps required routes and exposes actions only for completed meetings", () => {
   const studentPage = readFileSync("app/dashboard/meetings/page.tsx", "utf8");
-  const professorPage = readFileSync("app/professor/labs/[labId]/meetings/page.tsx", "utf8");
   const component = readFileSync("components/meetings/MeetingCenter.tsx", "utf8");
   assert.match(studentPage, /loadStudentMeetings/);
-  assert.match(professorPage, /loadProfessorLabMeetings/);
   assert.match(component, /待補 Meeting 紀錄/);
   assert.match(component, /MeetingActionList/);
   assert.match(component, /meeting\.status === "completed"/);

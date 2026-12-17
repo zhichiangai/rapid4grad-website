@@ -21,7 +21,7 @@ type EntitlementRow = {
   id: string;
   user_id: string;
   product_id: string;
-  entitlement_type: "course_full" | "legacy_tool_access";
+  entitlement_type: "course_full";
   status: "active" | "revoked";
   starts_at: string;
   revoked_at: string | null;

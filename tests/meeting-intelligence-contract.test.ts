@@ -38,8 +38,10 @@ test("Meeting Intelligence uses the two approved additive tables and private own
 test("AI draft requires explicit student confirmation before canonical writes", () => {
   assert.match(launcher, /AI 草稿，請確認後才會寫入/);
   assert.match(launcher, /確認並寫入 Meeting \/ Actions/);
-  assert.match(confirmRoute, /status: "confirmed"/);
-  assert.match(confirmRoute, /from\("meeting_actions"\)\.insert/);
+  assert.match(confirmRoute,/confirm_study_meeting/);
+  const sql=readFileSync("supabase/migrations/20261216000500_meeting_meter.sql","utf8");
+  assert.match(sql,/status='confirmed'/);
+  assert.match(sql,/insert into public\.meeting_actions/);
   assert.doesNotMatch(uploadRoute, /GROQ_API_KEY/);
 });
 

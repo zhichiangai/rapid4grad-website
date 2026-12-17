@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "preview:local": "node scripts/local-preview.mjs",
+    "qa:local": "node scripts/local-preview.mjs --verify",
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
@@ -22,14 +24,19 @@
     "@supabase/supabase-js": "^2.108.2",
     "ai": "^6.0.216",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
+    "geist": "^1.10.0",
     "jose": "^6.2.12",
+    "music-metadata": "^13.6.0",
     "next": "15.5.19",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "resend": "^6.14.0",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",

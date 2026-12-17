@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStudentWorkspace } from "@/lib/auth/authorization";
 import { getTaipeiMonday } from "@/lib/supervision/week";
 import type { WeeklyHelp, WeeklyStatus } from "@/lib/supervision/weekly-updates";
-import { resolveStudentCapabilities } from "@/lib/student/capabilities";
+
 
 export type WeeklyActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -48,10 +48,9 @@ export async function saveWeeklyCheckIn(
     return { status: "error", message: "請填寫本週完成內容與下週計畫。" };
   }
 
-  const capabilities = await resolveStudentCapabilities(context.supabase, context.user.id);
   const shareToLab = formData.get("share_to_lab") === "on";
-  if (shareToLab && !capabilities.lab.canShareWeekly) {
-    return { status: "error", message: "目前無法分享給 Lab，但你的 Personal Weekly 仍可儲存。" };
+  if (shareToLab) {
+    return { status: "error", message: "每週進度僅限私人紀錄。" };
   }
 
   const existingResult = await context.supabase
@@ -61,13 +60,13 @@ export async function saveWeeklyCheckIn(
     .eq("week_start", getTaipeiMonday())
     .maybeSingle<{ lab_id: string | null }>();
   if (existingResult.error) return { status: "error", message: "目前無法確認本週紀錄，請重新整理後再試。" };
-  if (existingResult.data?.lab_id && !capabilities.lab.canShareWeekly) {
-    return { status: "error", message: "這筆是既有的 Lab 協作紀錄，目前為唯讀，未變更原本的分享範圍。" };
+  if (existingResult.data?.lab_id) {
+    return { status: "error", message: "這筆歷史紀錄已封存。" };
   }
 
   const { error } = await context.supabase.from("weekly_updates").upsert(
     {
-      lab_id: shareToLab ? capabilities.lab.labId : null,
+      lab_id: null,
       student_user_id: context.user.id,
       week_start: getTaipeiMonday(),
       completed_summary: completedSummary,

@@ -26,17 +26,6 @@ function getString(
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
-function getInteger(formData: FormData, key: string): number | null {
-  const value = getString(formData, key, 12);
-  if (!/^\d+$/.test(value)) return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function normalizeEmail(formData: FormData, key = "email") {
-  return getString(formData, key, 320).toLowerCase();
-}
-
 function getReasonAndConfirmation(
   formData: FormData,
   expectedConfirmation: string,
@@ -88,13 +77,7 @@ async function executeAdminRpc({
       operation: rpcName,
       code: error.code,
     });
-    const message =
-      error.message.includes("active_student_membership_blocks_professor_role")
-        ? "此學生仍在 active Lab 中，不能轉為 Professor。"
-        : error.message.includes("professor_resources_block_student_role")
-          ? "此 Professor 仍持有 Lab、成員或訂閱資源，不能轉為 Student。"
-          : errorMessage;
-    redirect(withMessage(nextPath, message));
+    redirect(withMessage(nextPath, errorMessage));
   }
 
   for (const path of revalidate) {
@@ -124,28 +107,6 @@ export async function updateLeadStatus(formData: FormData) {
     successMessage: "lead-status-updated",
     errorMessage: "lead-update-failed",
     revalidate: [nextPath, "/admin/action-logs"],
-  });
-}
-
-export async function unlockQuota(formData: FormData) {
-  const email = normalizeEmail(formData);
-  const nextPath = `/admin/quotas${email ? `?email=${encodeURIComponent(email)}` : ""}`;
-  const approval = getReasonAndConfirmation(formData, "CONFIRM_QUOTA_UNLOCK");
-
-  if (!email || !email.includes("@") || !approval) {
-    redirect(withMessage(nextPath, "invalid-admin-action"));
-  }
-
-  await executeAdminRpc({
-    nextPath,
-    rpcName: "admin_unlock_free_usage_quota",
-    args: {
-      target_email: email,
-      target_reason: approval.reason,
-    },
-    successMessage: "quota-unlocked",
-    errorMessage: "quota-update-failed",
-    revalidate: ["/admin/quotas", "/admin/action-logs"],
   });
 }
 
@@ -185,30 +146,6 @@ export async function savePromptTemplate(formData: FormData) {
     successMessage: "template-saved",
     errorMessage: "template-update-failed",
     revalidate: [nextPath, "/admin/action-logs", "/dashboard/ai-command"],
-  });
-}
-
-export async function updateUserRole(formData: FormData) {
-  const nextPath = "/admin/users";
-  const userId = getString(formData, "userId", 80);
-  const role = getString(formData, "role", 20);
-  const approval = getReasonAndConfirmation(formData, "CONFIRM_ROLE_CHANGE");
-
-  if (!userId || !["student", "professor"].includes(role) || !approval) {
-    redirect(withMessage(nextPath, "invalid-admin-action"));
-  }
-
-  await executeAdminRpc({
-    nextPath,
-    rpcName: "admin_update_profile_role",
-    args: {
-      target_user_id: userId,
-      target_role: role,
-      target_reason: approval.reason,
-    },
-    successMessage: "user-role-updated",
-    errorMessage: "user-role-update-failed",
-    revalidate: [nextPath, "/admin/action-logs"],
   });
 }
 
@@ -292,71 +229,5 @@ export async function revokeCourseEntitlement(formData: FormData) {
     successMessage: "entitlement-revoked",
     errorMessage: "entitlement-revoke-failed",
     revalidate: [nextPath, "/admin/action-logs", "/learn"],
-  });
-}
-
-export async function extendSubscription(formData: FormData) {
-  const nextPath = "/admin/subscriptions";
-  const subscriptionId = getString(formData, "subscriptionId", 80);
-  const extensionDays = getInteger(formData, "extensionDays");
-  const approval = getReasonAndConfirmation(
-    formData,
-    "CONFIRM_SUBSCRIPTION_EXTENSION",
-  );
-
-  if (
-    !subscriptionId ||
-    extensionDays === null ||
-    extensionDays < 1 ||
-    extensionDays > 30 ||
-    !approval
-  ) {
-    redirect(withMessage(nextPath, "invalid-admin-action"));
-  }
-
-  await executeAdminRpc({
-    nextPath,
-    rpcName: "admin_extend_subscription",
-    args: {
-      target_subscription_id: subscriptionId,
-      target_extension_days: extensionDays,
-      target_reason: approval.reason,
-    },
-    successMessage: "subscription-extended",
-    errorMessage: "subscription-extension-failed",
-    revalidate: [nextPath, "/admin/labs", "/admin/action-logs", "/billing"],
-  });
-}
-
-export async function compensatePdfCredits(formData: FormData) {
-  const nextPath = "/admin/pdf-credits";
-  const creditId = getString(formData, "creditId", 80);
-  const creditAmount = getInteger(formData, "creditAmount");
-  const approval = getReasonAndConfirmation(
-    formData,
-    "CONFIRM_CREDIT_COMPENSATION",
-  );
-
-  if (
-    !creditId ||
-    creditAmount === null ||
-    creditAmount < 1 ||
-    creditAmount > 100 ||
-    !approval
-  ) {
-    redirect(withMessage(nextPath, "invalid-admin-action"));
-  }
-
-  await executeAdminRpc({
-    nextPath,
-    rpcName: "admin_compensate_pdf_credits",
-    args: {
-      target_credit_id: creditId,
-      target_credit_amount: creditAmount,
-      target_reason: approval.reason,
-    },
-    successMessage: "pdf-credits-compensated",
-    errorMessage: "pdf-credit-compensation-failed",
-    revalidate: [nextPath, "/admin/action-logs", "/dashboard/ai-audit"],
   });
 }
