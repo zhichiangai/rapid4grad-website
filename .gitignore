@@ -55,3 +55,5 @@ next-env.d.ts
 .next-diagnosis/
 
 .next-ops/
+
+.next-qa2/

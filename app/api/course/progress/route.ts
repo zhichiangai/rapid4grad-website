@@ -1,8 +1,10 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveApiUser } from "@/lib/auth/authorization";
 
 type ProgressBody = {
   lessonId?: unknown;
+  releaseKey?: unknown;
   status?: unknown;
   progressSeconds?: unknown;
 };
@@ -75,13 +77,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error: progressError } = await supabase
+  const { error: progressError } = await (supabase as SupabaseClient)
     .from("course_progress")
     .upsert(
       {
         user_id: user.id,
         lesson_id: lessonId,
         status,
+        release_key: body.releaseKey ?? null, resume_choice:false,
         progress_seconds: progressSeconds,
         completed_at:
           status === "completed" ? new Date().toISOString() : null,
@@ -89,6 +92,7 @@ export async function POST(request: NextRequest) {
       { onConflict: "user_id,lesson_id" },
     );
 
+  if(progressError?.message.includes("stale playback")) return NextResponse.json({success:false},{status:409});
   if (progressError) {
     console.error("Course progress persistence failed", {
       code: progressError.code,

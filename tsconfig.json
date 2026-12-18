@@ -31,12 +31,14 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-ops/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-ops/types/**/*.ts"
+    ".next-qa2/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
+    ".next-qa2",
     ".next-ops",
     ".next-simple"
   ]

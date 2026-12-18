@@ -13,6 +13,8 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try { body = (await request.json()) as Record<string, unknown>; } catch { return NextResponse.json({ success: false, error: "無效的請求內容。" }, { status: 400 }); }
   const action = typeof body.action === "string" ? body.action : "";
+  const releaseKey=body.releaseKey??null;
+  if(releaseKey!==null && (typeof releaseKey!=="string"||!UUID.test(releaseKey)))return NextResponse.json({success:false,error:"版本格式無效。"},{status:400});
   const lessonId = typeof body.lessonId === "string" ? body.lessonId : "";
   if (!UUID.test(lessonId) || !["start", "heartbeat", "segment", "complete"].includes(action)) return NextResponse.json({ success: false, error: "分析資料格式不正確。" }, { status: 400 });
   const { data: lesson, error: lessonError } = await db.from("course_lessons").select("id,is_published").eq("id", lessonId).eq("is_published", true).maybeSingle();
@@ -22,7 +24,8 @@ export async function POST(request: NextRequest) {
   if (action === "start") {
     const duration = clampSeconds(body.duration);
     const position = clampSeconds(body.position) ?? 0;
-    const { data, error } = await db.from("course_view_sessions").insert({ user_id: user.id, lesson_id: lessonId, duration_seconds: duration, last_position_seconds: position, max_position_seconds: position }).select("id").single();
+    const { data, error } = await db.from("course_view_sessions").insert({ user_id: user.id, lesson_id: lessonId, release_key:releaseKey, duration_seconds: duration, last_position_seconds: position, max_position_seconds: position }).select("id").single();
+    if (error?.code==="P4090") return NextResponse.json({success:false,error:"影片版本已更新，請重新載入。"},{status:409});
     if (error) return NextResponse.json({ success: false, error: "目前無法開始記錄觀看。" }, { status: 500 });
     return NextResponse.json({ success: true, sessionId: data.id });
   }
@@ -39,9 +42,9 @@ export async function POST(request: NextRequest) {
     const transition = body.transition === "forward_skip" || body.transition === "backward_replay" ? body.transition : "continuous";
     if (start === null || end === null || end < start || sequence === null) return NextResponse.json({ success: false, error: "觀看片段格式不正確。" }, { status: 400 });
     const { error } = await db.from("course_watch_segments").insert({ session_id: sessionId, user_id: user.id, lesson_id: lessonId, sequence_number: sequence, start_seconds: start, end_seconds: end, transition_kind: transition });
-    if (error && error.code !== "23505") return NextResponse.json({ success: false, error: "目前無法記錄觀看片段。" }, { status: 500 });
-    const position = end;
-    await db.from("course_view_sessions").update({ last_seen_at: new Date().toISOString(), last_position_seconds: position, max_position_seconds: Math.max(session.max_position_seconds ?? 0, position), watch_time_seconds: (session.watch_time_seconds ?? 0) + Math.max(0, end - start) }).eq("id", sessionId).eq("user_id", user.id);
+    if (error?.code === "23505") return NextResponse.json({success:true});
+    if (error) return NextResponse.json({ success: false, error: "目前無法記錄觀看片段。" }, { status: 500 });
+    // The segment insert and session totals commit together in PostgreSQL.
     return NextResponse.json({ success: true });
   }
 

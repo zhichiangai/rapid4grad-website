@@ -1,3 +1,5 @@
+import {groupLessons} from "@/lib/course/module-order";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { CourseLearningExperience } from "@/components/course/CourseLearningExperience";
 import { createV2Client } from "@/lib/supabase/server";
 
@@ -31,10 +33,10 @@ export default async function LearnPage() {
   }
 
   const { data: lessonRows, error: lessonError } = course
-    ? await supabase
+    ? await (supabase as SupabaseClient)
         .from("course_lessons")
         .select(
-          "id,slug,module_key,title,description,access_level,material_url,sort_order",
+          "id,slug,module_key,title,description,access_level,material_url,handout_id,sort_order",
         )
         .eq("course_id", course.id)
         .eq("is_published", true)
@@ -50,9 +52,9 @@ export default async function LearnPage() {
   const lessonIds = lessonRows?.map((lesson) => lesson.id) ?? [];
   const { data: progressRows } =
     user && lessonIds.length > 0
-      ? await supabase
+      ? await (supabase as SupabaseClient)
           .from("course_progress")
-          .select("lesson_id,status,progress_seconds")
+          .select("lesson_id,status,progress_seconds,resume_choice,release_key")
           .eq("user_id", user.id)
           .in("lesson_id", lessonIds)
       : { data: [] };
@@ -61,7 +63,7 @@ export default async function LearnPage() {
     progressRows?.map((progress) => [progress.lesson_id, progress]) ?? [],
   );
   const lessons =
-    lessonRows?.map((lesson) => {
+    groupLessons(lessonRows??[]).map((lesson) => {
       const progress = progressByLesson.get(lesson.id);
       return {
         id: lesson.id,
@@ -70,11 +72,12 @@ export default async function LearnPage() {
         title: lesson.title,
         description: lesson.description,
         accessLevel: lesson.access_level === "public_preview" ? "public_preview" as const : "full_course" as const,
-        materialUrl: safeMaterialUrl(lesson.material_url),
+        materialUrl: lesson.handout_id ? "/api/course/handout?lesson="+lesson.id : safeMaterialUrl(lesson.material_url),
         sortOrder: lesson.sort_order,
         progress: progress
           ? {
               status: progress.status,
+              resumeChoice:progress.resume_choice,releaseKey:progress.release_key,
               progressSeconds: progress.progress_seconds,
             }
           : null,

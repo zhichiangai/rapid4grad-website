@@ -68,7 +68,7 @@ test("Course Studio is active-admin protected and validates server-side", async 
   assert.match(actions, /video_status/);
   assert.match(actions, /deleteDraftCourseLesson/);
   assert.match(actions, /removeCourseLessonVideo/);
-  assert.match(actions, /createMuxClient\(\)\.video\.assets\.delete/);
+  assert.doesNotMatch(actions, /createMuxClient\(\)\.video\.assets\.delete/);
   assert.match(actions, /course_progress/);
   assert.match(preview, /previewMode/);
   assert.match(sidebar, /href:\s*"\/admin\/course",\s*label:\s*"章節與影片"/);
@@ -169,7 +169,7 @@ test("Course operations preserve metadata while controlling publication and dele
   assert.match(actions, /confirmPublishedRemove/);
   assert.match(actions, /confirmDelete/);
   assert.match(actions, /count: "exact", head: true/);
-  assert.match(actions, /deleteTrustedMuxAsset\(lesson\.video_asset_id\)/);
+  assert.doesNotMatch(actions, /video\.assets\.delete|deleteTrustedMuxAsset/);
   assert.match(actions, /current\?\.video_provider === "mux"/);
   assert.match(actions, /current\?\.video_status === "ready"/);
   assert.match(workspace, /取消發布/);
@@ -225,10 +225,13 @@ test("Direct upload is an Admin-only browser-to-Mux workflow", async () => {
   ]);
   assert.match(route, /requireAdminContext/);
   assert.match(route, /video\.uploads\.create/);
+  assert.match(route, /test: testOnly,/);
+  assert.match(route, /testOnly && upload.test !== true/);
+  assert.ok(route.indexOf("upload.test !== true") < route.indexOf("uploadUrl: upload.url"));
   assert.match(route, /cors_origin: request\.nextUrl\.origin/);
   assert.match(route, /playback_policies: \["signed"\]/);
   assert.match(route, /external_id: lesson\.id/);
-  assert.match(route, /video_upload_id: upload\.id/);
+  assert.match(route, /mux_upload_id: upload\.id/);
   assert.match(uploader, /XMLHttpRequest/);
   assert.match(uploader, /uploadUrl/);
   assert.match(uploader, /直接安全傳送至 Mux/);
@@ -253,12 +256,13 @@ test("Mux webhook requires a verified signature and is idempotent by current ass
   assert.match(webhook, /video\.upload\.asset_created/);
   assert.match(webhook, /video\.asset\.ready/);
   assert.match(webhook, /video\.asset\.errored/);
-  assert.match(webhook, /eq\("video_upload_id", uploadId\)/);
-  assert.match(webhook, /eq\("video_asset_id", assetId\)/);
+  assert.match(webhook, /eq\("mux_upload_id",uploadId\)/);
+  assert.match(webhook, /eq\("mux_asset_id",asset\)/);
   assert.match(webhook, /external_id/);
-  assert.match(webhook, /video_status: "processing"/);
-  assert.match(webhook, /video_status: "ready"/);
-  assert.match(webhook, /video_status: "errored"/);
+  assert.doesNotMatch(webhook, /course_lessons/);
+  assert.match(webhook, /"status","processing"/);
+  assert.match(webhook, /status:"ready"/);
+  assert.match(webhook, /status:"errored"/);
 });
 
 test("Publishing requires ready video and replacement preserves the old Playback ID", async () => {
@@ -269,7 +273,7 @@ test("Publishing requires ready video and replacement preserves the old Playback
   ]);
   assert.match(actions, /muxReady/);
   assert.match(actions, /video_status/);
-  assert.match(upload, /video_upload_id: upload\.id/);
+  assert.match(upload, /mux_upload_id: upload\.id/);
   assert.doesNotMatch(upload, /video_external_id/);
   assert.match(adminPlayback, /video_status !== "ready"/);
   assert.match(adminPlayback, /video_external_id/);

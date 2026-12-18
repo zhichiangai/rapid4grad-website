@@ -14,7 +14,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return <section className="space-y-4"><h2 className="text-2xl font-semibold text-white">{title}</h2>{children}</section>;
 }
 
-function Cards({ meetings, actions, userId, mode, studentView }: { meetings: MeetingRecord[]; actions: MeetingActionRecord[]; userId: string; mode: MeetingMode; studentView: boolean }) {
+function Cards({ meetings, tasksFailed, actions, userId, mode, studentView }: { tasksFailed?:boolean; meetings: MeetingRecord[]; actions: MeetingActionRecord[]; userId: string; mode: MeetingMode; studentView: boolean }) {
   if (!meetings.length) return <div className="rounded-3xl border border-white/[0.03] bg-white/[0.03] p-6 text-sm text-slate-400">目前沒有紀錄。</div>;
   return <div className="space-y-3">{meetings.map((meeting) => {
     const meetingActions = actions.filter((action) => action.meeting_id === meeting.id);
@@ -22,12 +22,12 @@ function Cards({ meetings, actions, userId, mode, studentView }: { meetings: Mee
     const canWriteActions = studentView ? studentOwnsMeeting && (!meeting.lab_id || mode === "functional") : mode === "functional";
     return <div key={meeting.id}>
       <MeetingCard meeting={meeting} userId={userId} mode={mode} studentView={studentView} />
-      {meeting.status === "completed" ? <div className="mt-3 rounded-3xl border border-white/10 bg-white/[0.02] p-5"><MeetingActionList meetingId={meeting.id} actions={meetingActions} userId={userId} canWrite={canWriteActions} studentView={studentView} /></div> : null}
+      {!tasksFailed && meeting.status === "completed" ? <div className="mt-3 rounded-3xl border border-white/10 bg-white/[0.02] p-5"><MeetingActionList meetingId={meeting.id} actions={meetingActions} userId={userId} canWrite={canWriteActions} studentView={studentView} /></div> : null}
     </div>;
   })}</div>;
 }
 
-export function MeetingCenter({ meetings, actions, userId, mode, labId, students, studentView = false }: { meetings: MeetingRecord[]; actions: MeetingActionRecord[]; userId: string; mode: MeetingMode; labId?: string; labName?: string; students?: Array<{ id: string; name: string; email: string }>; studentView?: boolean }) {
+export function MeetingCenter({ meetings, tasksFailed, actions, userId, mode, labId, students, studentView = false }: { tasksFailed?:boolean; meetings: MeetingRecord[]; actions: MeetingActionRecord[]; userId: string; mode: MeetingMode; labId?: string; labName?: string; students?: Array<{ id: string; name: string; email: string }>; studentView?: boolean }) {
   const groups = useMemo(() => meetingGroups(meetings), [meetings]);
   const canWrite = studentView || mode === "functional";
   return <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.15),transparent 34rem),linear-gradient(180deg,#020617_0%,#0f172a_100%)] px-4 py-10 text-white">
@@ -46,7 +46,7 @@ export function MeetingCenter({ meetings, actions, userId, mode, labId, students
       </section>
 </>:groups.upcoming.length?<p className="text-cyan-200">下一場 · {formatTaipeiMeetingDateTime(groups.upcoming[0].meeting_at)}</p>:null}
       {labId || studentView ? <section id="schedule-meeting" className="rounded-[2rem] border border-white/10 bg-white/[0.035] p-6"><p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200">Schedule</p><h2 className="mt-2 text-2xl font-semibold">安排下一次 Meeting</h2><div className="mt-5"><MeetingScheduleForm labId={labId} students={students} disabled={!canWrite} studentMode={studentView} labMode={mode} /></div></section> : null}
-      {meetings.length ? <><Section title="即將到來的 Meeting"><Cards meetings={groups.upcoming} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section><Section title="待補 Meeting 紀錄"><Cards meetings={groups.pending} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section><Section title="Meeting 歷史"><Cards meetings={groups.history} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section></> : studentView?null:<section className="rounded-3xl border border-cyan-300/20 bg-cyan-400/[0.06] p-7"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">FIRST MEETING</p><h2 className="mt-3 text-2xl font-semibold">先記下下一場和教授討論的 Meeting。</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-300">建立第一場 Meeting 後，這裡會開始累積你的研究討論紀錄。</p><Link href="#schedule-meeting" className="mt-5 inline-flex rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/80">安排第一場 Meeting</Link></section>}
+      {meetings.length ? <><Section title="即將到來的 Meeting"><Cards tasksFailed={tasksFailed} meetings={groups.upcoming} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section><Section title="待補 Meeting 紀錄"><Cards tasksFailed={tasksFailed} meetings={groups.pending} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section><Section title="Meeting 歷史"><Cards tasksFailed={tasksFailed} meetings={groups.history} actions={actions} userId={userId} mode={mode} studentView={studentView} /></Section></> : studentView?null:<section className="rounded-3xl border border-cyan-300/20 bg-cyan-400/[0.06] p-7"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">FIRST MEETING</p><h2 className="mt-3 text-2xl font-semibold">先記下下一場和教授討論的 Meeting。</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-300">建立第一場 Meeting 後，這裡會開始累積你的研究討論紀錄。</p><Link href="#schedule-meeting" className="mt-5 inline-flex rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/80">安排第一場 Meeting</Link></section>}
     </div>
   </main>;
 }

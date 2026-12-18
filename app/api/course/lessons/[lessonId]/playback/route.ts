@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidMuxPlaybackId, signMuxPlaybackToken } from "@/lib/course/mux";
 import { resolvePlaybackSource } from "@/lib/course/playback";
@@ -19,10 +20,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const supabase = await createV2Client();
+  const supabase = (await createV2Client()) as SupabaseClient;
   const { data: lesson, error } = await supabase
     .from("course_lessons")
-    .select("id,title,video_provider,video_external_id")
+    .select("id,title,video_provider,video_external_id,release_key")
     .eq("id", lessonId)
     .eq("is_published", true)
     .maybeSingle();
@@ -67,6 +68,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         playback: {
           lessonId: lesson.id,
           title: lesson.title,
+          releaseKey:lesson.release_key,
           ...source,
         },
       },

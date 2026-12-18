@@ -20,20 +20,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!lesson) return NextResponse.json({ success: false, error: "課程單元不存在。" }, { status: 404 });
   if (lesson.video_provider !== "mux") return NextResponse.json({ success: false, error: "這個課程單元目前不是 Mux 影片。" }, { status: 409 });
   try {
+    const testOnly = process.env.VERCEL_ENV !== "production" || process.env.RAPID_ENV !== "production";
     const upload = await createMuxClient().video.uploads.create({
+      test: testOnly,
       cors_origin: request.nextUrl.origin,
       new_asset_settings: { playback_policies: ["signed"], video_quality: "basic", meta: { external_id: lesson.id, title: lesson.title } },
     });
-    if (!upload.url) throw new Error("Mux did not return an upload URL");
-    const { error: updateError } = await admin.from("course_lessons").update({ video_upload_id: upload.id, video_status: "uploading" }).eq("id", lesson.id).eq("course_id", lesson.course_id);
-    if (updateError) {
-      console.error("[course-upload] Lesson state update failed", { operation: "mark-uploading", code: updateError.code, lessonId });
-      return NextResponse.json({ success: false, error: "目前無法準備影片上傳。" }, { status: 500 });
+    if (testOnly && upload.test !== true) {
+      return NextResponse.json({success:false,error:"無法確認為免費測試上傳，已停止傳送影片。"},{status:409});
     }
+    if (!upload.url) throw new Error("Mux did not return an upload URL");
     const db = admin as any;
-    const { data: previousVersion } = await db.from("course_video_versions").select("version_number").eq("lesson_id", lesson.id).order("version_number", { ascending: false }).limit(1).maybeSingle();
-    const { error: versionError } = await db.from("course_video_versions").insert({ lesson_id: lesson.id, version_number: (previousVersion?.version_number ?? 0) + 1, video_provider: "mux", mux_upload_id: upload.id, status: "processing" });
-    if (versionError) console.error("[course-upload] Version record creation failed", { code: versionError.code, lessonId });
+    const { error: versionError } = await db.rpc("reserve_course_upload", { lid: lesson.id, mux_upload_id: upload.id });
+    if (versionError) throw versionError;
     return NextResponse.json({ success: true, uploadId: upload.id, uploadUrl: upload.url });
   } catch (error) {
     console.error("[course-upload] Mux upload creation failed", { operation: "create-upload", lessonId, errorCode: error instanceof Error ? error.name : "unknown" });

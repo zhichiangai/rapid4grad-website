@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 
 import { redirect } from "next/navigation";
@@ -29,13 +30,11 @@ function isAccountStatus(value: unknown): value is AccountStatus {
   return value === "active" || value === "suspended";
 }
 
-export async function requireActiveUser(nextPath = "/dashboard"): Promise<ActiveUserContext> {
+const readIdentity = cache(async () => {
   const supabase = await createV2Client();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
 
-  if (userError || !user) {
-    redirect(`/login?next=${encodeURIComponent(nextPath)}`);
-  }
+  if (userError || !user) return null;
 
   const { data: rawProfile, error: profileError } = await supabase
     .from("profiles")
@@ -43,6 +42,12 @@ export async function requireActiveUser(nextPath = "/dashboard"): Promise<Active
     .eq("id", user.id)
     .maybeSingle();
 
+  return {user,supabase,rawProfile,profileError};
+});
+export async function requireActiveUser(nextPath = "/dashboard"): Promise<ActiveUserContext> {
+  const identity = await readIdentity();
+  if(!identity) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  const {user,supabase,rawProfile,profileError}=identity;
   if (profileError || !rawProfile || !isWorkspaceRole(rawProfile.role) || !isAccountStatus(rawProfile.account_status)) {
     console.error("[auth] Unable to load a valid user profile", {
       code: profileError?.code ?? "INVALID_PROFILE",

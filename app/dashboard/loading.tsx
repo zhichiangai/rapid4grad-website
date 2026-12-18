@@ -1,0 +1,1 @@
+export default function Loading(){return <div role="status" className="p-8 text-cyan-200 animate-pulse">正在載入…</div>}

@@ -10,7 +10,7 @@ function demo() {
     !process.env.VERCEL &&
     process.env.RAPID_ENV === "local" &&
     process.env.RAPID_TOOLS_PREVIEW === "1" &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54998"
+    process.env.NEXT_PUBLIC_SUPABASE_URL === (process.env.RAPID_QA_SLOT==="2"?"http://127.0.0.1:54999":"http://127.0.0.1:54998")
   );
 }
 async function call(input?: { source: string; actor: string }) {
@@ -24,7 +24,7 @@ async function call(input?: { source: string; actor: string }) {
   )
     throw Error();
   const response = await fetch(
-    (local ? "http://127.0.0.1:54998" : url) +
+    (local ? (process.env.RAPID_QA_SLOT==="2"?"http://127.0.0.1:54999":"http://127.0.0.1:54998") : url) +
       (input ? "/dispatches" : "/runs?branch=main&per_page=100"),
     {
       cache: "no-store",

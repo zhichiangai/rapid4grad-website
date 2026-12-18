@@ -1,9 +1,13 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 
+import {exampleWorkspace} from "@/lib/admin/workspace-demo";
+type Demo=ReturnType<typeof exampleWorkspace>;
 type StudentWorkspaceCapabilities = {
   isAdmin?:boolean;
+  demo?:Demo;
+  setDemo?:React.Dispatch<React.SetStateAction<Demo>>;
   canUsePdfAudit: boolean;
 };
 
@@ -18,7 +22,8 @@ export function StudentWorkspaceCapabilitiesProvider({
   value: StudentWorkspaceCapabilities;
   children: React.ReactNode;
 }) {
-  return <StudentWorkspaceCapabilitiesContext.Provider value={value}>{children}</StudentWorkspaceCapabilitiesContext.Provider>;
+  const [demo,setDemo]=useState(exampleWorkspace);
+  return <StudentWorkspaceCapabilitiesContext.Provider value={value.isAdmin?{...value,demo,setDemo}:value}>{children}</StudentWorkspaceCapabilitiesContext.Provider>;
 }
 
 export function useStudentWorkspaceCapabilities() {

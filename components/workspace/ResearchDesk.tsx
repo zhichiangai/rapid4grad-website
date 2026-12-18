@@ -4,6 +4,7 @@ import { QuickPrompt } from "@/components/ai-command/QuickPrompt";
 import { MeetingTime } from "@/components/meetings/MeetingTime";
 import { MeetingIntelligenceLauncher } from "@/components/meetings/MeetingIntelligenceLauncher";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -424,9 +425,13 @@ function EntryFields({ kind, e }: { kind: Kind; e?: Entry }) {
   );
 }
 
-const example:Workspace={limit:1,preferences:null,projects:[{id:"sample",icon:"📖",color:"cyan",title:"比較兩篇文獻的核心觀點",goal:"準備下一次討論",archived:false}],entries:[],actions:[],meetings:[]};
+import {demoChange,exampleWorkspace} from "@/lib/admin/workspace-demo";
+import {useStudentWorkspaceCapabilities} from "./StudentWorkspaceCapabilitiesContext";
 export default function ResearchDesk({ view, preview=false }: { view: string;preview?:boolean }) {
-  const [data, setData] = useState<Workspace | null>(preview?example:null);
+  const router=useRouter();
+  const {demo,setDemo}=useStudentWorkspaceCapabilities();
+  const [studentData, setData] = useState<Workspace | null>(null);
+  const data=preview?(demo??exampleWorkspace()):studentData;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(() =>
@@ -440,7 +445,20 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
   const [editing, setEditing] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const save = useCallback(async (op: string, item: object) => {
-    if(preview)return false;
+    if(preview){
+      if(!demo||!setDemo)return false;
+      try{
+        const next=demoChange(demo,op,item);
+        setDemo(next);
+        setEditing("");
+        if(op==="project"&&!("id" in item))setSelected(next.projects.at(-1)?.id??"");
+        setMessage("已更新範例，重新整理即可重設");
+        return true;
+      }catch{
+        setMessage("無法更新範例，請確認專案名額及欄位。");
+        return false;
+      }
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -451,6 +469,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
       if (error) throw error;
       const next = result as Workspace;
       setData(next);
+      if(op==="meeting")router.refresh();
       if (op !== "read") {
         setMessage("已儲存");
         setEditing("");
@@ -469,7 +488,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     } finally {
       setBusy(false);
     }
-  }, [preview]);
+  }, [preview,demo,setDemo,router]);
   useEffect(() => {
     if(!preview) void save("read", {});
   }, [preview,save]);
@@ -711,9 +730,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
             >
               {prefs.graduated ? "恢復在學" : "我畢業了"}
             </button>
-            <Link className="block text-cyan-300" href="/account/security">
-              帳號安全 →
-            </Link>
+            {!preview && <Link className="block text-cyan-300" href="/account/security">帳號安全 →</Link>}
           </section>
         )}
         {view === "home" && (
@@ -722,7 +739,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
             <section className="space-y-4">
               <div className="flex justify-between">
                 <h2 className="text-xl font-semibold">下一次 Meeting</h2>
-                <Link className="text-cyan-200" href="/dashboard/meetings">
+                <Link prefetch={true} className="text-cyan-200" href="/dashboard/meetings">
                   {upcoming.length ? "查看會議" : "安排時間"} →
                 </Link>
               </div>
@@ -978,7 +995,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
                                     href="/dashboard/meetings"
                                     className="my-3 block truncate text-cyan-200"
                                   >
-                                    {time(m.meeting_at)} ·{" "}
+                                    {(m.meeting_at?time(m.meeting_at):"範例會議")} ·{" "}
                                     {m.summary || "查看會議"}
                                   </Link>
                                   {!project.archived && (
@@ -1027,7 +1044,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
                                       })
                                     }
                                   >
-                                    連結 {time(m.meeting_at)} 的 Meeting
+                                    連結 {(m.meeting_at?time(m.meeting_at):"範例會議")} 的 Meeting
                                   </button>
                                 ))}
                           </details>

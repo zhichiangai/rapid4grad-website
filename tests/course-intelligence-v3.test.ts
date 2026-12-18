@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { aggregateLessonIntelligence } from "@/lib/course/intelligence";
+import { learnerSummaries, aggregateLessonIntelligence } from "@/lib/course/intelligence";
 
 test("Course Intelligence V3 derives milestones, completion and replay evidence", () => {
   const sessions = [
@@ -34,4 +34,14 @@ test("Course Intelligence V3 keeps Admin Preview out of learner telemetry", asyn
   assert.doesNotMatch(analytics, /user_id.*body/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /course_view_sessions_owner/);
+});
+
+test('replays preserve completed learners, deduplicate milestones and exclude resolved signals',()=>{
+ const row={lesson_id:'L',user_id:'one',duration_seconds:100,last_position_seconds:98,max_position_seconds:98,watch_time_seconds:90,completed_at:'2026-01-01',last_seen_at:'2026-01-02'};
+ const recent={...row,last_position_seconds:20,watch_time_seconds:10,completed_at:null,last_seen_at:'2026-02-02'};
+ const sessions=[recent,row,{...recent,user_id:'two',max_position_seconds:20}];
+ const m=aggregateLessonIntelligence('L',sessions,Array(4).fill({lesson_id:'L',user_id:'one',transition_kind:'backward_replay'}),[{lesson_id:'L',timestamp_seconds:1,kind:'question',status:'resolved'}]);
+ assert.deepEqual([m.learners,m.starts,m.learnerRate,m.completionRate,m.reached95,m.replayViewers,m.unfinished,m.openSignals],[2,3,50,33,1,1,1,0]);
+ const [student]=learnerSummaries(sessions);
+ assert.deepEqual([student.completed_at,student.watch_time_seconds,student.last_position_seconds],[row.completed_at,100,20]);
 });

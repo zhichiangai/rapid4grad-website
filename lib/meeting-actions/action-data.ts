@@ -7,15 +7,10 @@ const ACTION_FIELDS = "id,meeting_id,lab_id,student_user_id,title,owner_type,own
 
 type DbClient = SupabaseClient;
 
-export async function loadActionsForMeetings(supabase: DbClient, meetings: Array<{ id: string; lab_id: string | null; meeting_at: string; student_user_id: string }>) {
-  if (!meetings.length) return [] as MeetingActionRecord[];
-  const { data, error } = await supabase.from("meeting_actions").select(ACTION_FIELDS).is("lab_id", null).in("meeting_id", meetings.map((meeting) => meeting.id)).order("due_date", { ascending: true, nullsFirst: false }).returns<MeetingActionRecord[]>();
-  if (error) {
-    console.error("[meeting-actions] read failed", { operation: "list", code: error.code });
-    return [];
-  }
-  const meetingMap = new Map(meetings.map((meeting) => [meeting.id, meeting]));
-  return (data ?? []).map((action) => ({ ...action, meeting_at: meetingMap.get(action.meeting_id)?.meeting_at }));
+export function loadPersonalMeetingActions(supabase:DbClient,userId:string) {
+  return supabase.from("meeting_actions").select(ACTION_FIELDS)
+    .eq("student_user_id",userId).is("lab_id",null)
+    .order("due_date",{ascending:true,nullsFirst:false}).returns<MeetingActionRecord[]>();
 }
 export async function loadStudentActions(supabase: DbClient, studentUserId: string) {
   const { data, error } = await supabase.from("meeting_actions").select(ACTION_FIELDS).is("lab_id", null).eq("student_user_id", studentUserId).order("updated_at", { ascending: false }).returns<MeetingActionRecord[]>();

@@ -1,11 +1,13 @@
 "use server";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import {verifiedHandout} from "@/lib/course/verified-handout";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdminContext } from "@/lib/admin/authorization";
 import { isValidMuxPlaybackId } from "@/lib/course/mux";
-import { createMuxClient } from "@/lib/course/mux-server";
+
 
 const MODULE_KEYS = ["Research", "Application", "Presentation", "Interpersonal", "Direction"] as const;
 const ACCESS_LEVELS = ["public_preview", "full_course"] as const;
@@ -71,22 +73,6 @@ async function nextSortOrder(admin: Awaited<ReturnType<typeof requireAdminContex
   return ((data?.sort_order ?? 0) + 10);
 }
 
-function isMuxNotFound(error: unknown) {
-  const candidate = error as { status?: number; statusCode?: number; message?: string } | null;
-  return candidate?.status === 404 || candidate?.statusCode === 404 || candidate?.message?.includes("404");
-}
-
-async function deleteTrustedMuxAsset(assetId: string | null) {
-  if (!assetId) return { deleted: false, associationOnly: true };
-  try {
-    await createMuxClient().video.assets.delete(assetId);
-    return { deleted: true, associationOnly: false };
-  } catch (error) {
-    if (isMuxNotFound(error)) return { deleted: false, associationOnly: false };
-    throw error;
-  }
-}
-
 export async function createDraftCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const courseId = value(formData, "courseId", 80);
@@ -116,28 +102,32 @@ export async function createDraftCourseLesson(formData: FormData) {
     material_url: materialUrl || null,
     sort_order: await nextSortOrder(admin),
     is_published: false,
-  }).select("id").single();
+  }).select("id,updated_at,sort_order").single();
   if (error || !data) {
     console.error("[admin-course] Draft creation failed", { code: error?.code });
     return { success: false as const, error: "目前無法建立課程草稿。" };
   }
   revalidatePath("/admin/course");
-  return { success: true as const, lessonId: data.id };
+  return { success: true as const, lessonId: data.id,updatedAt:data.updated_at,sortOrder:data.sort_order };
 }
 
-export async function saveCourseLesson(formData: FormData) {
+export async function saveCourseLesson(_previous:string,formData: FormData):Promise<string> {
   const { admin } = await requireAdminContext("/admin/course");
   const courseId = value(formData, "courseId", 80);
   const lesson = parseLesson(formData);
   const current = lesson.lessonId
-    ? (await admin.from("course_lessons").select("id,course_id,video_provider,video_external_id,video_upload_id,video_asset_id,video_status").eq("id", lesson.lessonId).eq("course_id", courseId).maybeSingle()).data
+    ? (await (admin as SupabaseClient).from("course_lessons").select("video_provider,video_external_id,video_status,is_published,publication_state,handout_id").eq("id", lesson.lessonId).eq("course_id", courseId).maybeSingle()).data
     : null;
+  if(lesson.isPublished&&current?.publication_state!=="draft")return "請從目前的上架狀態重新確認發布。";
+  if(lesson.isPublished&&current?.handout_id&&!(await verifiedHandout(admin as SupabaseClient,lesson.lessonId,current.handout_id)))return "講義檔案無法核實，請先確認原檔再發布。";
+  if(current?.is_published) lesson.isPublished=true;
+  if(current)lesson.publicationState=current.publication_state;
   const validProvider = VIDEO_PROVIDERS.includes(lesson.videoProvider as (typeof VIDEO_PROVIDERS)[number]);
   const playbackId = lesson.videoProvider === "mux" ? (current?.video_provider === "mux" ? current.video_external_id ?? "" : "") : lesson.videoSource;
   const muxReady = lesson.videoProvider === "mux" && current?.video_status === "ready" && Boolean(playbackId);
   const validVideo = lesson.videoProvider === "mux" ? (!lesson.isPublished || (muxReady && isValidMuxPlaybackId(playbackId))) : validUrl(playbackId, !lesson.isPublished);
   const valid = lesson.title.length > 0 && lesson.slug.length > 0 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(lesson.slug) && MODULE_KEYS.includes(lesson.moduleKey as (typeof MODULE_KEYS)[number]) && ACCESS_LEVELS.includes(lesson.accessLevel as (typeof ACCESS_LEVELS)[number]) && validProvider && validVideo && validMaterialUrl(lesson.materialUrl) && Number.isSafeInteger(lesson.sortOrder) && lesson.sortOrder >= 0;
-  if (!courseId || (lesson.lessonId && !current) || !valid) redirect("/admin/course?message=invalid");
+  if (!courseId || (lesson.lessonId && !current) || !valid) return "請確認單元、標題、教材網址及影片狀態。";
 
   const publicationState = lesson.isPublished
     ? "live"
@@ -145,29 +135,36 @@ export async function saveCourseLesson(formData: FormData) {
       ? lesson.publicationState
       : "draft";
   const payload = { course_id: courseId, title: lesson.title, slug: lesson.slug, module_key: lesson.moduleKey, description: lesson.description || null, access_level: lesson.accessLevel as (typeof ACCESS_LEVELS)[number], video_provider: lesson.videoProvider, video_external_id: playbackId || null, video_status: lesson.videoProvider === "html5" ? (playbackId ? "ready" : "empty") : current?.video_status ?? "empty", material_url: lesson.materialUrl || null, sort_order: lesson.sortOrder, publication_state: publicationState, is_published: publicationState === "live" };
+  const expectedTime=value(formData,"expectedTime",64);
+  if(lesson.lessonId&&!expectedTime)return "stale";
   const result = lesson.lessonId
-    ? await (admin as unknown as { from: (table: string) => any }).from("course_lessons").update(payload).eq("id", lesson.lessonId).eq("course_id", courseId)
+    ? await (admin as unknown as { from: (table: string) => any }).from("course_lessons").update(payload).eq("id", lesson.lessonId).eq("course_id", courseId).eq("updated_at",expectedTime).select("id").maybeSingle()
     : await (admin as unknown as { from: (table: string) => any }).from("course_lessons").insert(payload).select("id").single();
   if (result.error) {
     console.error("[admin-course] Lesson mutation failed", { operation: lesson.lessonId ? "update" : "insert", code: result.error.code });
-    redirect("/admin/course?message=save-failed");
+    return "儲存失敗，內容仍在本頁，請稍後重試。";
   }
-  revalidatePath("/admin/course");
+  if(!result.data)return "stale";
+  revalidatePath("/dashboard/course");
+
   revalidatePath("/learn");
+
   const savedLessonId = lesson.lessonId || (result.data as { id?: string } | null)?.id;
-  redirect(savedLessonId ? `/admin/course?edit=${savedLessonId}&message=saved` : "/admin/course?message=saved");
+  return savedLessonId ? `/admin/course?edit=${encodeURIComponent(savedLessonId)}&message=${formData.get("isPublished")==="on"?"published":"saved"}` : "/admin/course?message=saved";
 }
 
 export async function unpublishCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
   const { data: lesson } = await admin.from("course_lessons").select("id,is_published").eq("id", lessonId).maybeSingle();
-  if (!lesson || !lesson.is_published) redirect(`/admin/course?edit=${lessonId}&message=invalid`);
-  const { error } = await admin.from("course_lessons").update({ is_published: false }).eq("id", lessonId);
-  if (error) redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
+  if (!lesson || !lesson.is_published) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=invalid`;
+  const { error, data:changed } = await admin.from("course_lessons").update({ is_published: false }).eq("id", lessonId).eq("updated_at",value(formData,"expectedTime",64)).select("id").maybeSingle();
+  if(!error&&!changed)return "/admin/course?message=stale";
+  revalidatePath("/dashboard/course");
+  if (error) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
   revalidatePath("/admin/course");
   revalidatePath("/learn");
-  redirect(`/admin/course?edit=${lessonId}&message=unpublished`);
+  return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=unpublished`;
 }
 
 export async function pauseCourseLesson(formData: FormData) {
@@ -175,48 +172,57 @@ export async function pauseCourseLesson(formData: FormData) {
   const lessonId = value(formData, "lessonId", 80);
   const pauseReason = value(formData, "pauseReason", 80);
   const { data: lesson } = await (admin as any).from("course_lessons").select("id,publication_state").eq("id", lessonId).maybeSingle();
-  if (!lesson || lesson.publication_state !== "live") redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
-  const { error } = await (admin as any).from("course_lessons").update({ publication_state: "paused", pause_reason: pauseReason || null, paused_at: new Date().toISOString() }).eq("id", lessonId);
-  if (error) redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
+  if (!lesson || lesson.publication_state !== "live") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
+  const { error, data:changed } = await (admin as any).from("course_lessons").update({ publication_state: "paused", pause_reason: pauseReason || null, paused_at: new Date().toISOString() }).eq("id", lessonId).eq("updated_at",value(formData,"expectedTime",64)).select("id").maybeSingle();
+  if(!error&&!changed)return "/admin/course?message=stale";
+  revalidatePath("/dashboard/course");
+  if (error) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
   revalidatePath("/admin/course");
   revalidatePath("/learn");
-  redirect(`/admin/course?edit=${lessonId}&message=paused`);
+  return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=paused`;
 }
 
 export async function resumeCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
-  const { data: lesson } = await (admin as any).from("course_lessons").select("id,publication_state").eq("id", lessonId).maybeSingle();
-  if (!lesson || lesson.publication_state !== "paused") redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
-  const { error } = await (admin as any).from("course_lessons").update({ publication_state: "live", pause_reason: null }).eq("id", lessonId);
-  if (error) redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
+  const { data: lesson } = await (admin as any).from("course_lessons").select("id,publication_state,video_status,video_external_id,handout_id").eq("id", lessonId).maybeSingle();
+  if (!lesson || lesson.publication_state !== "paused" || lesson.video_status!=="ready" || !lesson.video_external_id) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
+  if(lesson.handout_id&&!(await verifiedHandout(admin as SupabaseClient,lessonId,lesson.handout_id)))return "/admin/course?message=missing-pdf";
+  const { error, data:changed } = await (admin as any).from("course_lessons").update({ publication_state: "live", pause_reason: null }).eq("id", lessonId).eq("updated_at",value(formData,"expectedTime",64)).select("id").maybeSingle();
+  if(!error&&!changed)return "/admin/course?message=stale";
+  revalidatePath("/dashboard/course");
+  if (error) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
   revalidatePath("/admin/course");
   revalidatePath("/learn");
-  redirect(`/admin/course?edit=${lessonId}&message=resumed`);
+  return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=resumed`;
 }
 
 export async function archiveCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
   const { data: lesson } = await (admin as any).from("course_lessons").select("id,publication_state").eq("id", lessonId).maybeSingle();
-  if (!lesson || lesson.publication_state === "draft" || lesson.publication_state === "archived") redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
-  const { error } = await (admin as any).from("course_lessons").update({ publication_state: "archived", archived_at: new Date().toISOString() }).eq("id", lessonId);
-  if (error) redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
+  if (!lesson || lesson.publication_state === "draft" || lesson.publication_state === "archived") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
+  const { error, data:changed } = await (admin as any).from("course_lessons").update({ publication_state: "archived", archived_at: new Date().toISOString() }).eq("id", lessonId).eq("updated_at",value(formData,"expectedTime",64)).select("id").maybeSingle();
+  if(!error&&!changed)return "/admin/course?message=stale";
+  revalidatePath("/dashboard/course");
+  if (error) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
   revalidatePath("/admin/course");
   revalidatePath("/learn");
-  redirect(`/admin/course?edit=${lessonId}&message=archived`);
+  return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=archived`;
 }
 
 export async function restoreArchivedCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
   const { data: lesson } = await (admin as any).from("course_lessons").select("id,publication_state").eq("id", lessonId).maybeSingle();
-  if (!lesson || lesson.publication_state !== "archived") redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
-  const { error } = await (admin as any).from("course_lessons").update({ publication_state: "paused", archived_at: null, pause_reason: "從封存恢復，等待人工確認" }).eq("id", lessonId);
-  if (error) redirect(`/admin/course?edit=${lessonId}&message=save-failed`);
+  if (!lesson || lesson.publication_state !== "archived") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
+  const { error, data:changed } = await (admin as any).from("course_lessons").update({ publication_state: "paused", archived_at: null, pause_reason: "從封存恢復，等待人工確認" }).eq("id", lessonId).eq("updated_at",value(formData,"expectedTime",64)).select("id").maybeSingle();
+  if(!error&&!changed)return "/admin/course?message=stale";
+  revalidatePath("/dashboard/course");
+  if (error) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=save-failed`;
   revalidatePath("/admin/course");
   revalidatePath("/learn");
-  redirect(`/admin/course?edit=${lessonId}&message=restored`);
+  return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=restored`;
 }
 
 export async function answerCourseQuestion(formData: FormData) {
@@ -244,38 +250,33 @@ export async function removeCourseLessonVideo(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
   const { data: lesson } = await admin.from("course_lessons").select("id,is_published,video_asset_id,video_upload_id,video_external_id").eq("id", lessonId).maybeSingle();
-  if (!lesson) redirect("/admin/course?message=invalid");
-  if (lesson.is_published && formData.get("confirmPublishedRemove") !== "on") redirect(`/admin/course?edit=${lessonId}&message=remove-confirmation`);
-  try {
-    const result = await deleteTrustedMuxAsset(lesson.video_asset_id);
-    const { error } = await admin.from("course_lessons").update({ is_published: false, video_external_id: null, video_asset_id: null, video_upload_id: null, video_status: "empty" }).eq("id", lessonId);
-    if (error) redirect(`/admin/course?edit=${lessonId}&message=remove-failed`);
-    revalidatePath("/admin/course");
-    revalidatePath("/learn");
-    redirect(`/admin/course?edit=${lessonId}&message=${result.associationOnly ? "removed-association" : "removed"}`);
-  } catch (error) {
-    console.error("[admin-course] Video removal failed", { code: isMuxNotFound(error) ? "not-found" : "mux-error" });
-    redirect(`/admin/course?edit=${lessonId}&message=remove-failed`);
-  }
+  if (!lesson) return "/admin/course?message=invalid";
+  if (lesson.is_published && formData.get("confirmPublishedRemove") !== "on") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=remove-confirmation`;
+  const {error,data:changed}=await (admin as any).from('course_lessons').update({publication_state:'draft',is_published: false,video_external_id: null,video_asset_id: null,video_upload_id:null,video_status:'empty'}).eq('id',lessonId).eq('updated_at',value(formData,'expectedTime',64)).select('id').maybeSingle();
+  if(!error&&!changed)return '/admin/course?message=stale';
+  revalidatePath('/dashboard/course');
+  if(error)return '/admin/course?message=save-failed';
+  revalidatePath('/learn');
+  return '/admin/course?message=removed';
 }
 
 export async function deleteDraftCourseLesson(formData: FormData) {
   const { admin } = await requireAdminContext("/admin/course");
   const lessonId = value(formData, "lessonId", 80);
   const { data: lesson } = await admin.from("course_lessons").select("id,is_published,video_asset_id,video_upload_id,video_status").eq("id", lessonId).maybeSingle();
-  if (!lesson || lesson.is_published || formData.get("confirmDelete") !== "on") redirect(`/admin/course?edit=${lessonId}&message=delete-blocked`);
+  if (!lesson || lesson.is_published || formData.get("confirmDelete") !== "on") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=delete-blocked`;
   const { count, error: progressError } = await admin.from("course_progress").select("id", { count: "exact", head: true }).eq("lesson_id", lessonId);
-  if (progressError || (count ?? 0) > 0) redirect(`/admin/course?edit=${lessonId}&message=delete-has-history`);
-  if (lesson.video_upload_id && !lesson.video_asset_id && lesson.video_status !== "empty") redirect(`/admin/course?edit=${lessonId}&message=delete-processing`);
-  try {
-    await deleteTrustedMuxAsset(lesson.video_asset_id);
-    const { error } = await admin.from("course_lessons").delete().eq("id", lessonId).eq("is_published", false);
-    if (error) redirect(`/admin/course?edit=${lessonId}&message=delete-failed`);
-    revalidatePath("/admin/course");
-    revalidatePath("/learn");
-    redirect("/admin/course?message=deleted");
-  } catch (error) {
-    console.error("[admin-course] Draft deletion failed", { code: isMuxNotFound(error) ? "not-found" : "mux-error" });
-    redirect(`/admin/course?edit=${lessonId}&message=delete-failed`);
-  }
+  if (progressError || (count ?? 0) > 0) return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=delete-has-history`;
+  if (lesson.video_upload_id && !lesson.video_asset_id && lesson.video_status !== "empty") return `/admin/course?edit=${encodeURIComponent(lessonId)}&message=delete-processing`;
+  if(lesson.video_asset_id||lesson.video_upload_id)return '/admin/course?message=delete-has-history';
+  const {error,data}=await (admin as any).from('course_lessons').delete().eq('id',lessonId).eq('updated_at',value(formData,'expectedTime',64)).eq('publication_state','draft').eq('video_status','empty').select('id');
+  if(error||!data?.length)return '/admin/course?message=delete-has-history';
+  return '/admin/course?message=deleted';
+}
+
+export async function reorderCourse(cid:string,expected:string[],desired:string[],prior:string[],modules:string[]){
+ const {admin}=await requireAdminContext('/admin/course');
+ const {error}=await (admin as any).rpc('order_course',{cid,expected,desired,prior,modules});
+ if(!error){revalidatePath('/admin/course');revalidatePath('/dashboard/course');revalidatePath('/learn');}
+ return !error;
 }

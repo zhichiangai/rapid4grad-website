@@ -5,9 +5,9 @@ if(readdirSync(".").some(name=>name.startsWith(".env")&&name!==".env.example"))
 const env=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/(KEY|SECRET|TOKEN|PASSWORD|SUPABASE|PAYMENT|ECPAY|RESEND|MUX|GROQ|OPENAI|^NEXT_PUBLIC_)/i.test(name)));
 const tools=env.RAPID_TOOLS_PREVIEW==="1";
 Object.assign(env,{
- RAPID_SIMPLE_PREVIEW:"1", RAPID_ENV:"local", NEXT_PUBLIC_SUPABASE_URL:tools?"http://127.0.0.1:54998":"http://127.0.0.1:54992",
+ RAPID_SIMPLE_PREVIEW:"1", RAPID_ENV:"local", NEXT_PUBLIC_SUPABASE_URL:tools?(process.env.RAPID_QA_SLOT==="2"?"http://127.0.0.1:54999":"http://127.0.0.1:54998"):"http://127.0.0.1:54992",
  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"local-test", SUPABASE_SECRET_KEY:"local-service",
- NEXT_PUBLIC_SITE_URL:tools?"http://127.0.0.1:34998":"http://127.0.0.1:34992", STUDY_REMINDERS:"disabled",
+ NEXT_PUBLIC_SITE_URL:tools?(process.env.RAPID_QA_SLOT==="2"?"http://127.0.0.1:34999":"http://127.0.0.1:34998"):"http://127.0.0.1:34992", STUDY_REMINDERS:"disabled",
  COURSE_CHECKOUT_MODE:"disabled", NEXT_TELEMETRY_DISABLED:"1"
 });
 function run(args){

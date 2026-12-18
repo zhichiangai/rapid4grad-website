@@ -7,7 +7,7 @@ test("December migrations roll back atomically and preserve existing personal me
  const db = await isolatedDatabase("20261216");
  const dir = "supabase/migrations/";
  const scripts = readdirSync(dir).filter(f=>/^2026121[678].*\.sql$/.test(f)).sort();
- assert.equal(scripts.length,8);
+ assert.equal(scripts.length,9);
  const student=crypto.randomUUID(), other=crypto.randomUUID();
  try {
  await db.exec("insert into auth.users(id,email) values ('"+student+"','one@example.invalid'),('"+other+"','two@example.invalid');insert into meetings(student_user_id,created_by,meeting_at,status) values ('"+student+"','"+student+"',now(),'scheduled')");
