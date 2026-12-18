@@ -37,6 +37,7 @@ export default function LoginPage() {
 
   const handleEmailLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const loginStart = Date.now();
     setIsLoading(true);
     setErrorMessage("");
 
@@ -66,6 +67,10 @@ export default function LoginPage() {
         return;
       }
 
+      if (new URLSearchParams(window.location.search).get("timing") === "1") {
+        try { sessionStorage.setItem("rapid.login.time", JSON.stringify([loginStart, Date.now()])); }
+        catch { /* Private browsing must not block sign-in. */ }
+      }
       window.location.assign(payload.redirectTo);
     } catch {
       setErrorMessage(GENERIC_LOGIN_ERROR);

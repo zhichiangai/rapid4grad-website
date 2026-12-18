@@ -11,7 +11,7 @@ export const studentWorkspaceGroups = [
     {href:"/dashboard/meetings",label:"Meeting"},
     {href:"/dashboard/ai-command",label:"AI 工具箱"},
     {href: "/dashboard/course", label: "我的課程"},
-    {href:"/guide",label:"研究指南"},
+    {href:"/dashboard/guide",label:"研究指南"},
   ] },
   {label:"帳號",links:[
     {href:"/dashboard?view=settings",label:"背景與提醒"},

@@ -49,6 +49,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-Hant" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <head>{process.env.NEXT_PUBLIC_SUPABASE_URL && <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />}</head>
       <body className="antialiased"><EmbeddedAlert/>{children}</body>
     </html>
   );

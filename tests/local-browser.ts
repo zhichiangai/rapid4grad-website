@@ -559,6 +559,17 @@ async function run() {
           .locator("textarea")
           .waitFor();
         console.log("PASS diagnosis and recommendation");
+        await go("/dashboard/guide");
+        await p.getByRole("link",{name:"← 回工作台"}).waitFor();
+        await p.getByRole("link",{name:/閱讀免費教材/}).click();
+        await p.waitForURL("**/dashboard/guide/resources");
+        await p.locator("nav#student-workspace-menu").waitFor({state:"attached"});
+        await go("/dashboard/advisor-profile");
+        await p.getByRole("heading",{name:"指導偏好",exact:true}).waitFor();
+        await p.getByRole("button",{name:"儲存指導偏好"}).waitFor();
+        await go("/account/security");
+        await p.getByRole("link",{name:"← 回工作台"}).waitFor();
+        console.log("PASS student guide, resources, advisor settings and account navigation");
         await go("/guide");
         await p.getByText("文章區籌備中。").waitFor();
         await db.exec(

@@ -429,6 +429,7 @@ import {demoChange,exampleWorkspace} from "@/lib/admin/workspace-demo";
 import {useStudentWorkspaceCapabilities} from "./StudentWorkspaceCapabilitiesContext";
 export default function ResearchDesk({ view, preview=false }: { view: string;preview?:boolean }) {
   const router=useRouter();
+  const [slow, setSlow] = useState(false);
   const {demo,setDemo}=useStudentWorkspaceCapabilities();
   const [studentData, setData] = useState<Workspace | null>(null);
   const data=preview?(demo??exampleWorkspace()):studentData;
@@ -462,12 +463,16 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     setBusy(true);
     setMessage("");
     try {
+      const started = performance.now();
       const { data: result, error } = await createClient().rpc(
         "study_workspace",
         { op, item },
       );
       if (error) throw error;
       const next = result as Workspace;
+      if (op === "read") {
+        performance.measure("rapid.workspace.read", { start: started });
+      }
       setData(next);
       if(op==="meeting")router.refresh();
       if (op !== "read") {
@@ -490,8 +495,28 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     }
   }, [preview,demo,setDemo,router]);
   useEffect(() => {
-    if(!preview) void save("read", {});
+    if (preview) return;
+    const timer = setTimeout(() => setSlow(true), 1500);
+    void save("read", {}).finally(() => clearTimeout(timer));
+    return () => clearTimeout(timer);
   }, [preview,save]);
+  useEffect(() => {
+    if (!studentData || preview) return;
+    const frame = requestAnimationFrame(() => {
+      performance.measure("rapid.workspace.visible", { start: 0 });
+      try {
+        const raw = sessionStorage.getItem("rapid.login.time");
+        if (!raw) return;
+        sessionStorage.removeItem("rapid.login.time");
+        const [start, auth] = JSON.parse(raw);
+        const end = Date.now();
+        if (start <= auth && auth <= end && end-start < 60000) {
+          setMessage(`登入耗時 ${auth-start} ms · 工作台 ${end-auth} ms · 合計 ${end-start} ms`);
+        }
+      } catch { /* Timing is optional. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [studentData, preview]);
   const form =
     (op: string, extra: object = {}) =>
     async (e: FormEvent<HTMLFormElement>) => {
@@ -510,6 +535,10 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     return (
       <div className="mx-auto max-w-3xl px-5 py-12">
         {notice}
+        {busy && <div role="status">
+          <p className="mb-5 text-sm text-slate-300">{slow ? "仍在讀取研究資料，你可以先使用上方工具。" : "正在整理你的研究工作台…"}</p>
+          <div aria-hidden className="h-32 rounded-2xl bg-white/5 motion-safe:animate-pulse" />
+        </div>}
         {!busy && message && (
           <button className={muted} onClick={() => save("read", {})}>
             重新載入

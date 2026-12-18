@@ -1,7 +1,8 @@
 import {groupLessons} from "@/lib/course/module-order";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CourseLearningExperience } from "@/components/course/CourseLearningExperience";
-import { createV2Client } from "@/lib/supabase/server";
+import { requireStudentWorkspace } from "@/lib/auth/authorization";
+import Link from "next/link";
 
 function safeMaterialUrl(value: string | null) {
   if (!value) return null;
@@ -16,10 +17,7 @@ function safeMaterialUrl(value: string | null) {
 }
 
 export default async function LearnPage() {
-  const supabase = await createV2Client();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await requireStudentWorkspace("/dashboard/course");
 
   const { data: course, error: courseError } = await supabase
     .from("courses")
@@ -48,6 +46,24 @@ export default async function LearnPage() {
       code: lessonError.code,
     });
   }
+
+  if (courseError || lessonError) return <main role="alert" className="mx-auto max-w-xl p-8">
+    課程清單暫時無法讀取。<a href="/dashboard/course" className="text-cyan-200 underline">重新載入</a>
+  </main>;
+  if (!lessonRows?.length) return <main className="mx-auto max-w-3xl px-6 py-10 sm:py-16">
+    <p className="text-sm font-medium tracking-wider text-cyan-300">我的課程　／　V2 即將推出</p>
+    <h1 className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">下次 Meeting，說清楚你的研究缺口</h1>
+    <p className="mt-5 leading-7 text-slate-300">帶一篇你正在讀的論文，練習從研究限制找出能驗證的問題，再整理成一張能和指導老師討論的圖。</p>
+    <ol className="my-8 divide-y divide-white/10 border-y border-white/10">
+      {["讀懂文獻，寫出一個可驗證的研究問題","用一張圖交代假設、比較方式與限制","逐句核對 AI 引用，找出缺少證據的推論"].map((item,i)=>
+        <li key={item} className="flex gap-4 py-4"><span className="text-cyan-300">0{i+1}</span>{item}</li>)}
+    </ol>
+    <div className="flex flex-wrap items-center gap-5">
+      <Link className="rounded-xl bg-cyan-300 px-5 py-3 font-semibold text-slate-950" href="/course">查看課程與候補資訊 →</Link>
+      <Link href="/dashboard/guide/resources" className="text-cyan-200">先讀免費教材 →</Link>
+    </div>
+    <p className="mt-5 text-sm leading-6 text-slate-400">{course ? "此帳號目前沒有可觀看單元。若已購課，請確認登入的帳號。" : "課程尚未開放，加入候補只會收到開課通知，不會扣款。"}</p>
+  </main>;
 
   const lessonIds = lessonRows?.map((lesson) => lesson.id) ?? [];
   const { data: progressRows } =
