@@ -18,16 +18,17 @@ export type AdminContext = {
   admin: ReturnType<typeof createV2AdminClient>;
 };
 
-export async function requireAdminContext(
-  nextPath = "/admin",
-): Promise<AdminContext> {
+import { cache } from "react";
+
+// Request-local only. Layout and page pass different redirect paths.
+const readAdmin = cache(async (): Promise<AdminContext | null> => {
   const supabase = await createV2Client();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/admin-login?next=${encodeURIComponent(nextPath)}`);
+    return null;
   }
 
   const { data: profile, error } = await supabase
@@ -63,4 +64,10 @@ export async function requireAdminContext(
     },
     admin: createV2AdminClient(),
   };
+});
+
+export async function requireAdminContext(nextPath = "/admin"): Promise<AdminContext> {
+  const context = await readAdmin();
+  if (!context) redirect(`/admin-login?next=${encodeURIComponent(nextPath)}`);
+  return context;
 }

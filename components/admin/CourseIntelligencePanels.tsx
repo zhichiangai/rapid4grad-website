@@ -2,6 +2,25 @@ import Link from "next/link";
 import { answerCourseQuestion, resolveCourseQuestion } from "@/app/admin/course/actions";
 import { learnerSummaries, aggregateLessonIntelligence, formatWatchTime, type IntelligenceQuestion, type IntelligenceSegment, type IntelligenceSession, type IntelligenceVersion } from "@/lib/course/intelligence";
 
+type LearningTotals = {
+  lesson_id:string; learners:number|null; finished:number|null; starts:number|null;
+  completed:number|null; avg_seconds:number|null; feedback:number|null;
+  r50:number|null; r80:number|null; r95:number|null;
+};
+
+function summarize(row: LearningTotals) {
+  const learners=row.learners ?? 0, starts=row.starts ?? 0, finishedLearners=row.finished ?? 0;
+  return {
+    learners, starts, finishedLearners,
+    learnerRate: learners ? Math.round(finishedLearners / learners * 100) : null,
+    completionRate: starts ? Math.round((row.completed ?? 0) / starts * 100) : null,
+    averageWatchSeconds:row.avg_seconds, reached50:row.r50 ?? 0,
+    reached80:row.r80 ?? 0, reached95:row.r95 ?? 0,
+    questions:row.feedback ?? 0, unclearSignals:0,
+    sampleMessage:learners === 0 ? "尚未有觀看資料" : learners < 3 ? "資料仍在累積" : null,
+  };
+}
+
 type Lesson = { id: string; title: string; module_key: string; is_published: boolean; publication_state: string; video_status: string };
 
 function StateBadge({ state }: { state: string }) {
@@ -19,7 +38,7 @@ function QuestionActions({ question }: { question: IntelligenceQuestion }) {
   </div>;
 }
 
-export default function CourseIntelligencePanels({ view, lessons, sessions, segments, questions, versions }: { view: "attention" | "analytics" | "questions" | "students" | "versions"; lessons: Lesson[]; sessions: IntelligenceSession[]; segments: IntelligenceSegment[]; questions: IntelligenceQuestion[]; versions: IntelligenceVersion[] }) {
+export default function CourseIntelligencePanels({ view, lessons, sessions, segments, questions, versions, totals }: { totals?: LearningTotals[]; view: "attention" | "analytics" | "questions" | "students" | "versions"; lessons: Lesson[]; sessions: IntelligenceSession[]; segments: IntelligenceSegment[]; questions: IntelligenceQuestion[]; versions: IntelligenceVersion[] }) {
 
   if (view === "students") return <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Learners</p><h2 className="mt-2 text-xl font-semibold">學生學習狀態</h2><p className="mt-2 text-sm text-slate-400">僅供具權限的管理員檢視；學生以匿名識別碼顯示，不在頁面暴露 Email。</p><div className="mt-5 grid gap-3 lg:grid-cols-2">{sessions.length ? learnerSummaries(sessions).map((session) => { const lesson = lessons.find((item) => item.id === session.lesson_id); const status = session.completed_at ? "已完成" : session.watch_time_seconds > 0 ? "觀看中" : "尚未開始"; return <article key={`${session.lesson_id}:${session.user_id}`} className="rounded-xl border border-white/10 bg-slate-950/50 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-white">{lesson?.title ?? "課程單元"}</p><p className="mt-1 text-xs text-slate-500">學生 {session.user_id.slice(0, 8)}…</p></div><span className="rounded-full border border-cyan-300/20 px-2.5 py-1 text-xs text-cyan-100">{status}</span></div><div className="mt-4 grid grid-cols-3 gap-3 text-sm"><p><span className="block text-xs text-slate-500">累計觀看</span>{formatWatchTime(session.watch_time_seconds)}</p><p><span className="block text-xs text-slate-500">最近播放位置</span>{formatWatchTime(session.last_position_seconds)}</p><p><span className="block text-xs text-slate-500">最後活動</span>{session.last_seen_at ? new Date(session.last_seen_at).toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei"}) : "-"}</p></div></article>; }) : <p className="rounded-xl border border-white/10 p-5 text-sm text-slate-400">目前沒有學生觀看資料。</p>}</div></section>;
   if (view === "versions") return (
@@ -55,9 +74,10 @@ export default function CourseIntelligencePanels({ view, lessons, sessions, segm
     return grouped;
   };
   const plays=byLesson(sessions),clips=byLesson(segments),feedback=byLesson(questions);
-  const metrics=lessons.map(lesson=>({lesson,metric:aggregateLessonIntelligence(
+  const summaries = new Map(totals?.map(row=>[row.lesson_id,summarize(row)]));
+  const metrics=lessons.map(lesson=>({lesson,metric:{...aggregateLessonIntelligence(
     lesson.id,plays.get(lesson.id)??[],clips.get(lesson.id)??[],feedback.get(lesson.id)??[]
-  )}));
+  ),...summaries.get(lesson.id)}}));
   if (view === "analytics") return <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Learning Analytics</p><h2 className="mt-2 text-xl font-semibold">學習數據</h2><p className="my-3 text-sm text-slate-400">每單元跨版本去重。學員完成率以至少完成一次的人數計算，播放完成率以播放次數計算。到達進度包含快轉。</p><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="px-3 py-3">課程</th><th>觀看人數</th><th>完成人數</th><th>學員完成率</th><th>播放次數</th><th>播放完成率</th><th>每次平均</th><th>到達 50%</th><th>到達 80%</th><th>到達 95%</th><th>提問與回饋</th></tr></thead><tbody>{metrics.map(({ lesson, metric }) => <tr key={lesson.id} className="border-t border-white/10"><td className="px-3 py-4"><p className="font-semibold text-white">{lesson.title}</p><div className="mt-2 flex flex-wrap gap-2"><StateBadge state={lesson.publication_state} />{metric.sampleMessage ? <span className="text-xs text-slate-500">{metric.sampleMessage}</span> : null}</div></td><td className="text-slate-300">{metric.learners}</td><td>{metric.finishedLearners}</td><td>{metric.learnerRate===null?"–":metric.learnerRate+"%"}</td><td>{metric.starts}</td><td className="text-slate-300">{metric.completionRate === null ? "-" : `${metric.completionRate}%`}</td><td className="text-slate-300">{formatWatchTime(metric.averageWatchSeconds)}</td><td className="text-slate-300">{metric.reached50}</td><td className="text-slate-300">{metric.reached80}</td><td>{metric.reached95}</td><td className="text-slate-300">{metric.questions + metric.unclearSignals}</td></tr>)}</tbody></table></div></section>;
   const attention = metrics.filter(({ metric }) => metric.openSignals > 0 || (metric.learners >= 5 && (metric.replayViewers >= 3 || metric.unfinished >= 3)));
   return <section className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.04] p-5"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-100">Attention Center</p><h2 className="mt-2 text-xl font-semibold">待處理</h2><p className="mt-2 text-sm text-slate-400">待處理回饋直接列出。至少 5 人觀看、其中 3 人有相同行為時才提供建議。</p><div className="mt-5 space-y-3">{attention.length ? attention.map(({ lesson, metric }) => <article key={lesson.id} className="rounded-xl border border-white/10 bg-slate-950/50 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-white">{lesson.title}</h3><p className="mt-2 text-sm text-slate-300">{[metric.openSignals && metric.openSignals+" 則待處理回饋",metric.learners>=5 && metric.replayViewers>=3 && metric.replayViewers+" 人回看，建議檢查版本熱區",metric.learners>=5 && metric.unfinished>=3 && metric.unfinished+" 人尚未完成，可檢查章節長度"].filter(Boolean).join(" · ")}</p></div><StateBadge state={lesson.publication_state} /></div><div className="mt-4 flex flex-wrap gap-2"><Link href={`/admin/course?edit=${lesson.id}`} className="rounded-lg border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100">查看課程</Link><Link className="text-cyan-300" href={"/admin/course/versions?lesson="+lesson.id}>版本熱區</Link><Link href={`/admin/course?view=analytics&edit=${lesson.id}`} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200">查看數據</Link><Link href={`/admin/course?view=questions&edit=${lesson.id}`} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200">查看提問</Link></div></article>) : <p className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.05] p-5 text-sm text-emerald-100">目前沒有需要立即處理的學習訊號。</p>}</div></section>;

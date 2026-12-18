@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import OrderLessons from "@/components/admin/OrderLessons";
 import BatchLessons from "@/components/admin/BatchLessons";
-import Link from "next/link";
+import Link from "@/components/NavigationLink";
 import { requireAdminContext } from "@/lib/admin/authorization";
 import { reportPages } from "@/lib/course/report-pages";
 import CourseLessonWorkspace from "@/components/admin/CourseLessonWorkspace";
@@ -20,7 +20,12 @@ export default async function AdminCoursePage({ searchParams }: { searchParams: 
   const { admin } = await requireAdminContext("/admin/course");
   const view = params.view === "attention" || params.view === "analytics" || params.view === "questions" || params.view === "students" || params.view === "versions" ? params.view : "library";
   const db = admin as any;
-  const [coursesResult, lessonsResult] = await Promise.all([
+  const days=view==="analytics"&&["7","30","90"].includes(params.days??"")?Number(params.days):0;
+  const since=days?new Date(Date.now()-days*86400000).toISOString():null;
+  const [versionsReport, rollup, coursesResult, lessonsResult] = await Promise.all([
+    view==="versions" ? reportPages<any>((from,to)=>db.from("course_video_versions").select("id,lesson_id,version_number,video_provider,mux_asset_id,playback_id,status,duration_seconds,activated_at,retired_at,created_at").order("version_number", { ascending: false }).order("id").range(from,to)) : null,
+    view==="analytics" ? reportPages<any>((from,to)=>db.rpc("course_learning_rollup",{p_since:since})
+      .order("lesson_id").range(from,to)) : null,
     view==="library"?db.from("courses").select("id,slug,title,is_published").order("created_at", { ascending: true }):{data:[],error:null},
     db.from("course_lessons").select(view==="library"?"id,updated_at,course_id,title,slug,module_key,description,access_level,video_provider,video_external_id,video_asset_id,video_status,video_upload_id,material_url,sort_order,is_published,publication_state,pause_reason":"id,title,module_key,is_published,publication_state,video_status").order("sort_order", { ascending: true }),
   ]);
@@ -34,16 +39,14 @@ export default async function AdminCoursePage({ searchParams }: { searchParams: 
   const allLessons = (lessonRows ?? []) as Lesson[];
   const ids = allLessons.map((lesson) => lesson.id);
   const tab=params.view;
-  const overview=tab==="attention" || tab==="analytics";
+  const overview=tab==="attention" || (tab==="analytics" && rollup?.failed);
   const empty={data:[],failed:false};
-  const days=tab==="analytics"&&["7","30","90"].includes(params.days??"")?Number(params.days):0;
-  const since=days?new Date(Date.now()-days*86400000).toISOString():null;
   const period=(query:any)=>since?query.gte("created_at",since):query;
   const reports=await Promise.all([
     ids.length && (overview || tab==="students") ? reportPages<any>((from,to)=>period(db.from("course_view_sessions").select("lesson_id,user_id,duration_seconds,last_position_seconds,max_position_seconds,watch_time_seconds,completed_at,created_at,last_seen_at").in("lesson_id", ids)).order("created_at",{ascending:true}).order("id").range(from,to)) : empty,
     ids.length && tab==="attention" ? reportPages<any>((from,to)=>period(db.from("course_watch_segments").select("lesson_id,user_id,start_seconds,end_seconds,transition_kind").in("lesson_id", ids)).order("id").range(from,to)) : empty,
     ids.length && (overview || tab==="questions") ? reportPages<any>((from,to)=>period(db.from("course_questions").select(tab==="questions"?"id,lesson_id,video_version_id,timestamp_seconds,kind,status,body,admin_answer":"lesson_id,kind,status").in("lesson_id", ids)).order("created_at", { ascending: false }).order("id").range(from,to)) : empty,
-    ids.length && (tab==="versions") ? reportPages<any>((from,to)=>db.from("course_video_versions").select("id,lesson_id,version_number,video_provider,mux_asset_id,playback_id,status,duration_seconds,activated_at,retired_at,created_at").in("lesson_id", ids).order("version_number", { ascending: false }).order("id").range(from,to)) : empty,
+    versionsReport ?? empty,
   ]);
   const [sessions,segments,questions,versionRows]=reports.map(report=>report.data);
   const reportFailed=reports.some(report=>report.failed);
@@ -62,7 +65,7 @@ export default async function AdminCoursePage({ searchParams }: { searchParams: 
       {[7,30,90,0].map(n=><Link key={n} aria-current={days===n?"page":undefined} className={days===n?"rounded-lg bg-cyan-300 px-3 py-2 text-slate-950":"px-3 py-2 text-slate-300"} href={"/admin/course?view=analytics&days="+n}>{n?"近 "+n+" 天":"全部時間"}</Link>)}
       <span className="text-slate-400">依播放開始及回饋建立時間統計</span>
     </div>}
-    {view !== "library" && (reportFailed || courseDataError) ? <p role="alert">課程資料未完整載入，請重新整理後再查看統計。</p> : view !== "library" ? <CourseIntelligencePanels view={view} lessons={allLessons} sessions={sessions ?? []} segments={segments ?? []} questions={questions ?? []} versions={versionRows ?? []} /> : null}
+    {view !== "library" && (reportFailed || courseDataError) ? <p role="alert">課程資料未完整載入，請重新整理後再查看統計。</p> : view !== "library" ? <CourseIntelligencePanels totals={rollup && !rollup.failed ? rollup.data : undefined} view={view} lessons={allLessons} sessions={sessions ?? []} segments={segments ?? []} questions={questions ?? []} versions={versionRows ?? []} /> : null}
     {view==="library" && (courseDataError?<p role="alert">課程庫載入失敗，請重新整理。載入前已停用編輯。</p>:<div className="mt-5 grid gap-5 xl:grid-cols-[1.05fr_0.95fr]"><div><form className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:flex-row"><label className="sr-only" htmlFor="course-search">搜尋課程名稱</label><input id="course-search" name="q" defaultValue={params.q} placeholder="搜尋課程名稱" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white" /><select name="module" defaultValue={params.module ?? ""} aria-label="依分類篩選" className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">全部分類</option>{Object.entries(moduleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><select name="status" defaultValue={params.status ?? ""} aria-label="依狀態篩選" className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">全部狀態</option>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><button className="rounded-xl bg-blue-500 px-4 py-2 text-sm font-semibold">篩選</button></form><div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]"><div className="hidden grid-cols-[1.45fr_0.85fr_0.85fr_0.8fr] gap-3 border-b border-white/10 px-4 py-3 text-xs text-slate-500 md:grid"><span>課程影片</span><span>觀看對象</span><span>上架狀態</span><span>影片狀態</span></div>{courseDataError ? <p className="p-8 text-center text-sm text-amber-200" role="alert">課程資料暫時無法載入，請檢查 staging backend 設定。</p> : lessons.length ? lessons.map((lesson) => { const selected = editing?.id === lesson.id; return <Link key={lesson.id} href={`/admin/course?edit=${lesson.id}`} aria-current={selected ? "page" : undefined} aria-label={`選擇課程影片：${lesson.title}`} className={`grid gap-3 border-b border-white/10 px-4 py-4 transition last:border-0 hover:bg-cyan-400/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 md:grid-cols-[1.45fr_0.85fr_0.85fr_0.8fr] md:items-center ${selected ? "bg-cyan-400/[0.1] shadow-[inset_3px_0_0_#67e8f9]" : ""}`}><div><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-white">{lesson.title}</p>{selected ? <span className="rounded-full border border-cyan-300/30 px-2 py-0.5 text-[11px] text-cyan-100">目前選取</span> : null}</div><p className="mt-1 text-xs text-slate-500">{moduleLabels[lesson.module_key] ?? lesson.module_key}</p></div><p className="text-sm text-slate-300">{accessLabels[lesson.access_level]}</p><p className="text-sm font-semibold text-slate-200">{stateLabels[lesson.publication_state] ?? lesson.publication_state}</p><span className="inline-flex w-fit rounded-full border border-white/15 px-2.5 py-1 text-xs font-semibold text-slate-200">{statusLabels[lesson.video_status] ?? lesson.video_status}</span></Link>; }) : <p className="p-8 text-center text-sm text-slate-500">目前沒有符合條件的課程影片。請清除篩選或新增課程影片。</p>}</div></div><CourseLessonWorkspace key={editing?editing.id+Date.parse(editing.updated_at):(newMode ? "new" : "empty")} courses={allCourses} lesson={editing} isNewMode={newMode} defaultSortOrder={(allLessons.at(-1)?.sort_order ?? 0) + 10} /></div>)}
   </section>;
 }

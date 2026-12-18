@@ -162,6 +162,12 @@ async function run() {
           return send(req.headers.accept?.includes("vnd.pgrst.object")?matches[0]:matches);
         }
         if(path==="course_video_versions")return send([{id:"v2",lesson_id:"one",video_provider:"mux",playback_id:"local-demo",version_number:2,status:"retired",retired_at:"2026-12-15",created_at:"2026-12-02",has_snapshot:true,handout_snapshot:"pdf",material_snapshot:null},{id:"v1",lesson_id:"one",video_provider:"mux",playback_id:null,version_number:1,status:"ready",created_at:"2026-12-01"}]);
+        if(path==="course_learning_rollup") {
+          // Exercise both the summary and the fallback on a failed period query.
+          if(b.p_since) {res.statusCode=503;return send({message:"test fallback"});}
+          return send([{lesson_id:"one",learners:2,finished:1,starts:3,completed:1,
+            avg_seconds:38,r50:1,r80:1,r95:1,feedback:1}]);
+        }
         if(path==="course_view_sessions"){
           const row={lesson_id:"one",user_id:"demo-a",duration_seconds:100,last_position_seconds:98,max_position_seconds:98,watch_time_seconds:98,completed_at:"2026-01-01",created_at:"2026-01-01"};
           const recent={...row,completed_at:null,created_at:new Date().toISOString(),last_position_seconds:8,max_position_seconds:8,watch_time_seconds:8};

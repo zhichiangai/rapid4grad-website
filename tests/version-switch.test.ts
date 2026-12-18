@@ -63,6 +63,12 @@ test('switch protects active playback, rejects stale tabs and supports rollback'
  assert.deepEqual(metrics.rows,[{bins:[[0,1,0,0]]}]);
  await db.query('insert into course_view_sessions(user_id,lesson_id,release_key) select $1,id,release_key from course_lessons where id=$2',[actor,lid]);
  assert.deepEqual((await db.query('select video_version_id from course_view_sessions where id<>$1',[session])).rows,[{video_version_id:b}]);
+ const totals = await db.query("select learners::int,starts::int from course_learning_rollup(null) where lesson_id=$1",[lid]);
+ assert.deepEqual(totals.rows,[{learners:1,starts:2}]);
+ assert.equal((await db.query("select * from course_learning_rollup(now()+interval '1 day')")).rows.length,0);
+ await db.exec("set role authenticated");
+ await assert.rejects(db.query("select * from course_learning_rollup(null)"),/permission denied/);
+ await db.exec("reset role");
  await db.query("update course_progress set status='completed',completed_at=now()");
  await swap(a,'second','remake');
  assert.deepEqual((await db.query('select progress_seconds,resume_choice from course_progress')).rows,[{progress_seconds:0,resume_choice:false}]);

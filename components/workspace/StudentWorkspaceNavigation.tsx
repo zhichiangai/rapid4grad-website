@@ -1,7 +1,7 @@
 "use client";
 
 import {usePathname,useSearchParams} from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/NavigationLink";
 import { useEffect, useState } from "react";
 import { StudentSignOutButton } from "@/components/workspace/StudentSignOutButton";
 

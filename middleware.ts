@@ -12,6 +12,7 @@ function isAdminPath(pathname: string) {
 
 export async function middleware(request: NextRequest) {
   assertEnvironmentSafety();
+  const start = performance.now();
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -45,6 +46,7 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const verified = performance.now();
   const { pathname } = request.nextUrl;
   function redirectWithinSite(url: typeof request.nextUrl){
     const local=process.env.NEXT_PUBLIC_SITE_URL;
@@ -93,6 +95,8 @@ export async function middleware(request: NextRequest) {
     );
   }
 
+  supabaseResponse.headers.set("Server-Timing",
+    `auth;dur=${Math.round(verified-start)}, role;dur=${Math.round(performance.now()-verified)}`);
   return supabaseResponse;
 }
 

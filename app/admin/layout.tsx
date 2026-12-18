@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/NavigationLink";
 import { StudentSignOutButton } from "@/components/workspace/StudentSignOutButton";
 import { requireAdminContext } from "@/lib/admin/authorization";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
