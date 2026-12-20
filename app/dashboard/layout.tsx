@@ -13,7 +13,7 @@ export default async function DashboardLayout({
   const capabilities = await resolveStudentCapabilities(context.supabase, context.user.id);
 
   return (
-    <StudentWorkspaceCapabilitiesProvider value={{ isAdmin:context.profile.role==="admin", canUsePdfAudit: capabilities.canUsePdfAudit }}>
+    <StudentWorkspaceCapabilitiesProvider key={context.user.id} value={{ isAdmin:context.profile.role==="admin", canUsePdfAudit: capabilities.canUsePdfAudit }}>
       <div className="min-h-screen bg-slate-950 text-white">
         <Suspense fallback={null}><StudentWorkspaceNavigation isAdmin={context.profile.role==="admin"} capabilities={capabilities} /></Suspense>
         {children}

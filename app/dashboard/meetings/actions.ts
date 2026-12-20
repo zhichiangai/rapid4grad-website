@@ -36,20 +36,26 @@ export async function createMeeting(_previousState: MeetingActionState = initial
   const dateTime = text(formData, "meeting_at", 32);
   const meetingAt = dateTime ? parseTaipeiDateTimeLocal(dateTime) : null;
   if (!meetingAt) return failure("請選擇 Meeting 日期與時間。");
-  if (meetingAt.getTime() <= Date.now()) return failure("請選擇未來的 Meeting 時間。");
+  const past = formData.get("mode") === "past";
+  const summary = text(formData,"summary",3000);
+  const decisions = text(formData,"decisions",3000);
+  const project = text(formData,"study_project",36);
+  if (past && meetingAt.getTime() > Date.now()) return failure("補登時間不可晚於現在。");
+  if (past && !summary) return failure("請填寫討論摘要。");
+  if (!past && meetingAt.getTime() <= Date.now()) return failure("請選擇未來的 Meeting 時間。");
 
   const supabase = context.supabase;
   const meetingContext = text(formData, "meeting_context", 16) ?? "personal";
   if (meetingContext !== "personal" || context.profile.role !== "student") return failure("只開放學生安排私人討論。");
   const labId=null;
   const studentUserId = context.user.id;
-  const { error } = await (supabase as unknown as SupabaseClient).from("meetings").insert({ lab_id: labId, student_user_id: studentUserId, meeting_at: meetingAt.toISOString(), status: "scheduled", created_by: context.user.id });
+  const { error } = await (supabase as unknown as SupabaseClient).from("meetings").insert({ lab_id: labId, student_user_id: studentUserId, meeting_at: meetingAt.toISOString(), study_project: project || null, summary: summary || null, decisions: past ? decisions || null : null, status: past ? "completed" : "scheduled", created_by: context.user.id });
   if (error) {
     console.error("[meetings] create failed", { operation: "create", code: error.code });
     return failure();
   }
   revalidateMeetingPaths();
-  return success("✓ Meeting 已安排");
+  return success(past ? "✓ 已補登至 Meeting 歷史" : "✓ Meeting 已安排");
 }
 
 export async function updateMeeting(_previousState: MeetingActionState = initialState, formData: FormData): Promise<MeetingActionState> {

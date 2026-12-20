@@ -22,9 +22,9 @@ export default async function AccountSecurityPage() {
           目前登入帳號：{context.user.email ?? "已登入帳號"}
         </p>
         <p className="mt-6 text-sm leading-6 text-slate-300">
-          學生請使用同一個 Google 帳號登入。要調整登入安全性，請前往 Google 帳戶管理。
+          {context.user.app_metadata?.provider==="email" ? "內部測試帳號使用專用入口登入。需要更換密碼時，請聯絡管理員。" : "請使用同一個 Google 帳號登入。要調整登入安全性，請前往 Google 帳戶管理。"}
         </p>
-        <a className="mt-5 inline-block text-cyan-200" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">管理 Google 帳戶安全性 ↗</a>
+        {context.user.app_metadata?.provider!=="email" && <a className="mt-5 inline-block text-cyan-200" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">管理 Google 帳戶安全性 ↗</a>}
       </section>
     </main></>
   );

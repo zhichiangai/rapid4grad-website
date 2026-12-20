@@ -28,7 +28,7 @@ export function parseTaipeiDateTimeLocal(value: string) {
     Number(localParts.minute),
   );
   const result = new Date(naiveUtc - (displayedAsUtc - naiveUtc));
-  return Number.isNaN(result.getTime()) ? null : result;
+  return Number.isNaN(result.getTime()) || formatTaipeiDateTimeLocalInput(result.toISOString()) !== value ? null : result;
 }
 
 export function formatTaipeiMeetingDate(value: string) {

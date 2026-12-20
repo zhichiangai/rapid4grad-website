@@ -10,6 +10,8 @@ export type MeetingRecord = {
   student_email?: string;
   degree?: string | null;
   research_area?: string | null;
+  study_project?: string | null;
+  projectTitle?: string;
   meeting_at: string;
   status: MeetingStatus;
   summary: string | null;

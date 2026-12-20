@@ -430,8 +430,10 @@ import {useStudentWorkspaceCapabilities} from "./StudentWorkspaceCapabilitiesCon
 export default function ResearchDesk({ view, preview=false }: { view: string;preview?:boolean }) {
   const router=useRouter();
   const [slow, setSlow] = useState(false);
-  const {demo,setDemo}=useStudentWorkspaceCapabilities();
-  const [studentData, setData] = useState<Workspace | null>(null);
+  const {demo,setDemo,deskCache}=useStudentWorkspaceCapabilities();
+  const [cached]=useState(()=> !preview && (view==="home" || view==="projects") && deskCache?.current &&
+    Date.now()-deskCache.current.at < 15000 ? deskCache.current.data : null);
+  const [studentData, setData] = useState<Workspace | null>(cached);
   const data=preview?(demo??exampleWorkspace()):studentData;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -473,8 +475,9 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
       if (op === "read") {
         performance.measure("rapid.workspace.read", { start: started });
       }
+      if(deskCache) deskCache.current={data:next,at:Date.now()};
       setData(next);
-      if(op==="meeting")router.refresh();
+      if(op==="meeting" || op==="project")router.refresh();
       if (op !== "read") {
         setMessage("已儲存");
         setEditing("");
@@ -493,13 +496,13 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     } finally {
       setBusy(false);
     }
-  }, [preview,demo,setDemo,router]);
+  }, [preview,demo,setDemo,router,deskCache]);
   useEffect(() => {
-    if (preview) return;
+    if (preview || cached) return;
     const timer = setTimeout(() => setSlow(true), 1500);
     void save("read", {}).finally(() => clearTimeout(timer));
     return () => clearTimeout(timer);
-  }, [preview,save]);
+  }, [preview,save,cached]);
   useEffect(() => {
     if (!studentData || preview) return;
     const frame = requestAnimationFrame(() => {
@@ -772,7 +775,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
                   {upcoming.length ? "查看會議" : "安排時間"} →
                 </Link>
               </div>
-              {upcoming.length > 0 && <p>{time(upcoming[0].meeting_at)}</p>}
+              {upcoming.length > 0 && <div><p>{time(upcoming[0].meeting_at)}</p><p className="break-words text-sm text-cyan-200">{[active.find(p=>p.id===upcoming[0].project)?.title,upcoming[0].summary?.split("\n")[0].slice(0,90)].filter(Boolean).join(" · ")}</p></div>}
               {tasks.slice(0, 3).map((t) => (
                 <Link
                   key={t.id}
@@ -889,12 +892,14 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
                           <div className="flex flex-wrap gap-2">
                             <button
                               className={muted}
-                              onClick={() =>
-                                save("project", {
-                                  id: project.id,
-                                  archived: !project.archived,
-                                })
-                              }
+                              disabled={busy}
+                              onClick={async () => {
+                                const ok=await save("project",{id:project.id,archived:!project.archived});
+                                if (ok && project.archived) {
+                                  setShowArchived(false); setSelected(project.id); setQuery("");
+                                  setMessage("已重新啟用，現在可以繼續編輯專案。");
+                                }
+                              }}
                             >
                               {project.archived ? "重新啟用" : "封存專案"}
                             </button>
@@ -1081,7 +1086,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
                       )}
                       {!project.archived && (
                         <details>
-                          <summary className="cursor-pointer text-cyan-200">
+                          <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-cyan-300 px-5 py-3 font-semibold text-slate-950 hover:bg-cyan-200 focus-visible:ring-2 focus-visible:ring-white">
                             ＋ {view === "papers" ? "新增投稿" : "新增研究紀錄"}
                           </summary>
                           <form

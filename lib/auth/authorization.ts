@@ -17,7 +17,7 @@ export interface ActiveUserProfile {
 }
 
 export interface ActiveUserContext {
-  user: { id: string; email?: string };
+  user: { id: string; email?: string; app_metadata?: {provider?:string} };
   profile: ActiveUserProfile;
   supabase: Awaited<ReturnType<typeof createV2Client>>;
 }

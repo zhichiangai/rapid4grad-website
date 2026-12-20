@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import type {Workspace} from "./ResearchDesk";
+import { useRef, createContext, useContext, useState } from "react";
 
 import {exampleWorkspace} from "@/lib/admin/workspace-demo";
 type Demo=ReturnType<typeof exampleWorkspace>;
 type StudentWorkspaceCapabilities = {
+  deskCache?: React.MutableRefObject<{data:Workspace;at:number}|null>;
   isAdmin?:boolean;
   demo?:Demo;
   setDemo?:React.Dispatch<React.SetStateAction<Demo>>;
@@ -22,8 +24,9 @@ export function StudentWorkspaceCapabilitiesProvider({
   value: StudentWorkspaceCapabilities;
   children: React.ReactNode;
 }) {
+  const deskCache=useRef<{data:Workspace;at:number}|null>(null);
   const [demo,setDemo]=useState(exampleWorkspace);
-  return <StudentWorkspaceCapabilitiesContext.Provider value={value.isAdmin?{...value,demo,setDemo}:value}>{children}</StudentWorkspaceCapabilitiesContext.Provider>;
+  return <StudentWorkspaceCapabilitiesContext.Provider value={value.isAdmin?{...value,demo,setDemo}:{...value,deskCache}}>{children}</StudentWorkspaceCapabilitiesContext.Provider>;
 }
 
 export function useStudentWorkspaceCapabilities() {

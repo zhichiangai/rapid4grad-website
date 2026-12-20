@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-export function MeetingTime({ disabled = false }: { disabled?: boolean }) {
-  const [date, setDate] = useState(""),
-    [hour, setHour] = useState(2),
-    [minutes, setMinutes] = useState("00"),
-    [pm, setPm] = useState("下午"),
+export function MeetingTime({ disabled = false, initial = "", past = false }: { disabled?: boolean; initial?: string; past?:boolean }) {
+  const [date, setDate] = useState(initial.slice(0,10)),
+    [hour, setHour] = useState(initial ? Number(initial.slice(11,13)) % 12 || 12 : 2),
+    [minutes, setMinutes] = useState(initial.slice(14,16) || "00"),
+    [pm, setPm] = useState(initial && Number(initial.slice(11,13)) < 12 ? "上午" : "下午"),
     [repeat, cycle] = useState("");
   const value = date
     ? date +
@@ -91,7 +91,7 @@ export function MeetingTime({ disabled = false }: { disabled?: boolean }) {
         </select>
       </div>
       <input type="hidden" name="meeting_at" value={value} />
-      {date && (
+      {date && !past && (
         <details>
           <summary className="cursor-pointer text-cyan-200">
             加入 Google 日曆

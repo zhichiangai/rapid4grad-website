@@ -252,6 +252,17 @@ async function run() {
             custom_notes: "確認單位",
           },
         ]);
+      if (path === "study_projects") {
+        assert.equal(req.headers.authorization,"Bearer local-service");
+        assert.equal(new URL(req.url!,api).searchParams.get("owner"),"eq."+id);
+        return send((await db.query<{projects:unknown}>("select study_workspace()->'projects' as projects")).rows[0].projects);
+      }
+      if(path==="meetings" && req.method==="POST"){
+        assert.equal(b.student_user_id,id);
+        assert.equal(b.created_by,id);
+        await db.query("insert into meetings(student_user_id,created_by,study_project,meeting_at,summary,decisions,status) values ($1,$1,$2,$3,$4,$5,$6)",[id,b.study_project,b.meeting_at,b.summary,b.decisions,b.status]);
+        return send(null);
+      }
       if (path === "study_workspace")
         return send(
           (
@@ -524,7 +535,19 @@ async function run() {
         await width();
         await p.getByRole("link",{name:/所有 Meeting/}).first().click();
         await p.locator("article").filter({hasText:"私人研究紀錄"}).first().waitFor();
-        console.log("PASS student project meeting visible after navigation");
+        await click("調整時間");
+        await p.getByRole("button",{name:"確認改期"}).waitFor();
+        await click("取消修改");
+        await click("補登會議紀錄");
+        await p.getByLabel("會議日期").fill("2024-01-01");
+        await p.getByText("星期一",{exact:true}).waitFor();
+        await p.getByLabel("討論摘要",{exact:false}).fill("測試補登");
+        await p.getByRole("combobox",{name:"研究專案"}).selectOption({label:"實驗組比較"});
+        await click("儲存會議紀錄");
+        await p.getByText("✓ 已補登至 Meeting 歷史").waitFor();
+        await p.locator("article").filter({hasText:"測試補登"}).getByText("實驗組比較",{exact:true}).waitFor();
+        await click("安排下次 Meeting");
+        console.log("PASS student project meeting visible after navigation and reschedule controls");
         await go("/dashboard?view=papers");
         await p.getByText("＋ 新增投稿").click();
         await p.locator("input[name=title]:visible").first().fill("測試投稿");
