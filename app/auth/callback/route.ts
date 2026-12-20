@@ -19,15 +19,8 @@ export async function GET(request: NextRequest) {
       ? cookieNextPath
       : null;
   const origin = requestUrl.origin;
-  const isRecoveryFlow = flow === "recovery";
-  const isLinkFlow = flow === "link";
-
-  if (!code) {
-    const destination = isRecoveryFlow
-      ? "/reset-password?error=invalid_recovery"
-      : isLinkFlow
-        ? "/account/security?link=error"
-        : "/login?error=missing_code";
+  if (!code || flow) {
+    const destination = "/login?error=missing_code";
     const response = NextResponse.redirect(new URL(destination, request.url));
     response.cookies.delete(OAUTH_NEXT_COOKIE);
     return response;
@@ -37,24 +30,8 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    const destination = isRecoveryFlow
-      ? "/reset-password?error=invalid_recovery"
-      : isLinkFlow
-        ? "/account/security?link=error"
-        : "/login?error=oauth_callback_failed";
+    const destination = "/login?error=oauth_callback_failed";
     const response = NextResponse.redirect(new URL(destination, request.url));
-    response.cookies.delete(OAUTH_NEXT_COOKIE);
-    return response;
-  }
-
-  if (isRecoveryFlow) {
-    const response = NextResponse.redirect(new URL("/reset-password", request.url));
-    response.cookies.delete(OAUTH_NEXT_COOKIE);
-    return response;
-  }
-
-  if (isLinkFlow) {
-    const response = NextResponse.redirect(new URL("/account/security?link=success", request.url));
     response.cookies.delete(OAUTH_NEXT_COOKIE);
     return response;
   }

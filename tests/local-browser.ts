@@ -399,6 +399,13 @@ async function run() {
         await p.getByText(/正在使用內建瀏覽器/).waitFor();
         await go("/ai-command");
         assert.ok(p.url().includes("/login"));
+        await p.getByText("使用 Google 登入", { exact: true }).waitFor();
+        assert.equal(await p.locator("input").count(), 0);
+        assert.equal((await p.request.post(origin + "/auth/signup", {data:{}})).status(), 410);
+        await go("/internal-login");
+        assert.equal(await p.locator('input[type="password"]').count(), 1);
+        await go("/reset-password");
+        assert.ok(p.url().endsWith("/login"));
         assert.equal(
           (
             await p.request.post(origin + "/api/ai-usage", { data: {} })

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 export async function isolatedDatabase(before?: string) {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
- create role anon; create role authenticated; create role service_role bypassrls;
+ create role supabase_auth_admin; create role anon; create role authenticated; create role service_role bypassrls;
  create schema auth; create schema storage; create schema extensions;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb,created_at timestamptz default now());
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;

@@ -1,11 +1,5 @@
-import type { Metadata } from "next";
-import { ResetPasswordForm } from "@/components/account/ResetPasswordForm";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "更新密碼",
-  robots: { index: false, follow: false },
-};
-
-export default function ResetPasswordPage() {
-  return <ResetPasswordForm />;
+export default function RetiredPage() {
+  redirect("/login");
 }

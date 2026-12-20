@@ -1,7 +1,6 @@
 import { StudentWorkspaceNavigation } from "@/components/workspace/StudentWorkspaceNavigation";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AccountSecurityForm } from "@/components/account/AccountSecurityForm";
 import { requireActiveUser } from "@/lib/auth/authorization";
 
 export default async function AccountSecurityPage() {
@@ -23,13 +22,9 @@ export default async function AccountSecurityPage() {
           目前登入帳號：{context.user.email ?? "已登入帳號"}
         </p>
         <p className="mt-6 text-sm leading-6 text-slate-300">
-          如果你原本使用 Google 登入，可以在這裡為同一個帳號建立 Email + 密碼登入方式。這不會建立新的 RAPID4GRAD 帳號，也不會改變你的工作區角色。
+          學生請使用同一個 Google 帳號登入。要調整登入安全性，請前往 Google 帳戶管理。
         </p>
-        <div className="mt-8">
-          <AccountSecurityForm
-            accountEmail={context.user.email ?? context.profile.email ?? ""}
-          />
-        </div>
+        <a className="mt-5 inline-block text-cyan-200" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">管理 Google 帳戶安全性 ↗</a>
       </section>
     </main></>
   );

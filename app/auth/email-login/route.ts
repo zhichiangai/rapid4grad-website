@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import {
   getDefaultWorkspacePath,
   isSafeNextPath,
@@ -23,12 +23,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const email = typeof body.email === "string" ? body.email.trim() : "";
-  const password = typeof body.password === "string" ? body.password : "";
-  const rawNextPath = typeof body.next === "string" ? body.next : null;
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  const rawNextPath = typeof body?.next === "string" ? body.next : null;
   const nextPath = isSafeNextPath(rawNextPath) ? rawNextPath : null;
 
-  if (!email || !password) {
+  if (!body || !email || !password) {
     return NextResponse.json(
       { success: false, error: "login_failed" },
       { status: 400 },
@@ -36,13 +36,19 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { data: tester, error: lookupError } = await createAdminClient()
+      .rpc("rapid_test_login_id", { login_email: email });
+    if (lookupError || !tester) {
+      return NextResponse.json({ success: false, error: "login_failed" }, { status: 401 });
+    }
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error || !data.user) {
+    if (error || !data.user || data.user.id !== tester) {
+      if (data.user) await supabase.auth.signOut({ scope: "local" });
       console.warn("[auth/email-login] signInWithPassword failed", {
         operation: "signInWithPassword",
         status: 401,
