@@ -1,3 +1,4 @@
+import { createV2Client } from "@/lib/supabase/server";
 import { headers } from "next/headers";
 import type { Workspace } from "@/components/workspace/ResearchDesk";
 import { Suspense } from "react";
@@ -11,14 +12,15 @@ export default async function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const context = await requireStudentWorkspace("/dashboard");
-  const directDesk = context.profile.role==="student" && (await headers()).get("x-rapid-desk-entry")==="1";
-  // Seed only full document loads, never reuse an RSC prefetch as private data.
-  const [capabilities, snapshot] = await Promise.all([
-    resolveStudentCapabilities(context.supabase, context.user.id),
-    directDesk ? context.supabase.rpc("study_workspace",{op:"read",item:{}}) : null,
+  // Both RPCs use only the current session (auth.uid). Never expose either
+  // result until the server guard has independently verified the active role.
+  const directDesk=(await headers()).get("x-rapid-desk-entry")==="1";
+  const [context, capabilities, snapshot] = await Promise.all([
+    requireStudentWorkspace("/dashboard"),
+    createV2Client().then(resolveStudentCapabilities),
+    directDesk ? createV2Client().then(client=>client.rpc("study_workspace",{op:"read",item:{}})) : null,
   ]);
-  const initialDesk = snapshot && !snapshot.error && snapshot.data
+  const initialDesk = context.profile.role==="student" && snapshot && !snapshot.error && snapshot.data
     ? snapshot.data as unknown as Workspace : null;
 
   return (

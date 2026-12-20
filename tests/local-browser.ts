@@ -615,6 +615,19 @@ async function run() {
         await p.getByRole("link",{name:/閱讀免費教材/}).click();
         await p.waitForURL("**/dashboard/guide/resources");
         await p.locator("nav#student-workspace-menu").waitFor({state:"attached"});
+        const early = await context.newPage();
+        try {
+          early.setDefaultTimeout(5500);
+          await early.setViewportSize({width:375,height:812});
+          await early.route("**/*.js*",route=>route.abort());
+          await early.goto(origin+"/dashboard/guide");
+          const nav=early.locator("nav#student-workspace-menu");
+          await early.getByRole("button",{name:"選單",exact:true}).click();
+          await nav.getByRole("link",{name:"Meeting",exact:true}).waitFor();
+          await early.getByRole("button",{name:"關閉選單",exact:true}).click();
+          await nav.waitFor({state:"hidden"});
+          console.log("PASS native first menu without external JS");
+        } finally { await early.close(); }
         await go("/dashboard/advisor-profile");
         await p.getByRole("heading",{name:"指導偏好",exact:true}).waitFor();
         await p.getByRole("button",{name:"儲存指導偏好"}).waitFor();
