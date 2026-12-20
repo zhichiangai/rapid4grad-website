@@ -49,6 +49,22 @@ export async function middleware(request: NextRequest) {
     },
   );
 
+  // These two GET entry points always verify getUser AND the active profile
+  // on the server. For Meeting this also holds for RSC via loadStudentMeetings.
+  // Only refresh cookies here. Never authorize from getSession or its payload.
+  const entry=request.nextUrl.pathname;
+  if(request.method==="GET" && (
+    entry==="/dashboard/meetings" ||
+    (entry==="/dashboard" && request.headers.get("sec-fetch-dest")==="document" && !request.headers.has("rsc"))
+  )){
+    const {data,error}=await supabase.auth.getSession();
+    if(!error && data.session){
+      supabaseResponse.headers.set("Cache-Control","private, no-store");
+      supabaseResponse.headers.set("Server-Timing",`refresh;dur=${Math.round(performance.now()-start)}`);
+      return supabaseResponse;
+    }
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -108,7 +124,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Run both Supabase checks in the project's function region alongside SSR.
-  runtime: "nodejs",
   matcher: ["/dashboard/:path*", "/admin/:path*"],
 };

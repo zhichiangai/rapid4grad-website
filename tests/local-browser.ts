@@ -412,6 +412,11 @@ async function run() {
         }
         await go("/");
         await p.getByText(/正在使用內建瀏覽器/).waitFor();
+        for(const path of ["/dashboard","/dashboard/meetings"]){
+          await go(path);
+          assert.equal(new URL(p.url()).pathname,"/login");
+          assert.equal(new URL(p.url()).searchParams.get("next"),path);
+        }
         await go("/ai-command");
         assert.ok(p.url().includes("/login"));
         await p.getByText("使用 Google 登入", { exact: true }).waitFor();

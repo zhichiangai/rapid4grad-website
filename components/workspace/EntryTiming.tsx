@@ -16,7 +16,7 @@ export function EntryTiming({server}:{server:Record<string,number>}) {
         fcp:performance.getEntriesByName("first-contentful-paint")[0]?.startTime??0,
         jsEnd:Math.max(0,...(performance.getEntriesByType("resource") as PerformanceResourceTiming[])
           .filter(r=>r.initiatorType==="script"&&r.startTime<ready).map(r=>r.responseEnd))};
-      for(const t of nav.serverTiming??[])if(["auth","role"].includes(t.name))stats[t.name]=t.duration;
+      for(const t of nav.serverTiming??[])if(["auth","role","refresh"].includes(t.name))stats[t.name]=t.duration;
       setResult(Object.entries(stats).map(([k,v])=>k+"="+Math.round(v)).join(" "));
     }
     const timer=setTimeout(show,350);

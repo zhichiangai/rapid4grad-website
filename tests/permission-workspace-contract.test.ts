@@ -72,3 +72,12 @@ test("role transitions stay service-role only and protect active resources", () 
     /GRANT EXECUTE ON FUNCTION public\.admin_update_profile_role[\s\S]*?TO service_role;/,
   );
 });
+
+test("entry refresh requires server authorization before returning student data",()=>{
+  const meeting=readSource("../lib/meetings/meeting-data.ts");
+  assert.match(meeting,/await requireActiveUser\("\/dashboard\/meetings"\)/);
+  assert.match(dashboardLayout,/requireStudentWorkspace\("\/dashboard"\)/);
+  assert.match(authorization,/supabase.auth.getUser\(\)/);
+  assert.match(middleware,/request.method==="GET"/);
+  assert.doesNotMatch(middleware,/data.session.user/);
+});
