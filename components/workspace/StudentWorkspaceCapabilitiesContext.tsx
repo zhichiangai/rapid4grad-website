@@ -21,12 +21,15 @@ const StudentWorkspaceCapabilitiesContext = createContext<StudentWorkspaceCapabi
 
 export function StudentWorkspaceCapabilitiesProvider({
   value,
+  initialDesk,
   children,
 }: {
+  initialDesk?: Workspace|null;
   value: StudentWorkspaceCapabilities;
   children: React.ReactNode;
 }) {
-  const deskCache=useRef<{data:Workspace;at:number}|null>(null);
+  const [entry]=useState(()=>initialDesk ? {data:initialDesk,at:Date.now()} : null);
+  const deskCache=useRef<{data:Workspace;at:number}|null>(entry);
   const [projectSnapshot,updateProjects]=useState<{projects:Workspace["projects"];at:number}|null>(null);
   const [demo,setDemo]=useState(exampleWorkspace);
   return <StudentWorkspaceCapabilitiesContext.Provider value={value.isAdmin?{...value,demo,setDemo}:{...value,deskCache,projectSnapshot,updateProjects}}>{children}</StudentWorkspaceCapabilitiesContext.Provider>;

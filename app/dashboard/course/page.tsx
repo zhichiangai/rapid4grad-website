@@ -1,3 +1,4 @@
+import {createV2Client} from "@/lib/supabase/server";
 import {groupLessons} from "@/lib/course/module-order";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CourseLearningExperience } from "@/components/course/CourseLearningExperience";
@@ -16,16 +17,22 @@ function safeMaterialUrl(value: string | null) {
   }
 }
 
-export default async function LearnPage() {
-  const { supabase, user } = await requireStudentWorkspace("/dashboard/course");
-
-  const { data: course, error: courseError } = await supabase
+async function publishedCatalog() {
+  // Request cookies and RLS only. Never resolve playback data on navigation.
+  const client=await createV2Client();
+  return client
     .from("courses")
     .select("id,title,description")
     .eq("slug", "rapid4grad-core")
     .eq("is_published", true)
     .maybeSingle();
 
+}
+
+export default async function LearnPage() {
+  const [{supabase,user},{data:course,error:courseError}] = await Promise.all([
+    requireStudentWorkspace("/dashboard/course"), publishedCatalog(),
+  ]);
   if (courseError) {
     console.error("Course catalog query failed", { code: courseError.code });
   }

@@ -427,7 +427,7 @@ function EntryFields({ kind, e }: { kind: Kind; e?: Entry }) {
 
 import {demoChange,exampleWorkspace} from "@/lib/admin/workspace-demo";
 import {useStudentWorkspaceCapabilities} from "./StudentWorkspaceCapabilitiesContext";
-export default function ResearchDesk({ view, preview=false }: { view: string;preview?:boolean }) {
+export default function ResearchDesk({ view, preview=false, initialProject="" }: { view: string;preview?:boolean;initialProject?:string }) {
   const router=useRouter();
   const [slow, setSlow] = useState(false);
   const {demo,setDemo,deskCache,updateProjects}=useStudentWorkspaceCapabilities();
@@ -437,11 +437,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
   const data=preview?(demo??exampleWorkspace()):studentData;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(window.location.search).get("project") ?? ""),
-  );
+  const [selected, setSelected] = useState(initialProject);
   const [kind, setKind] = useState<Kind>(view === "papers" ? "paper" : "task");
   const [query, setQuery] = useState("");
   const [board, setBoard] = useState(false);

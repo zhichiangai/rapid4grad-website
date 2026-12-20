@@ -368,6 +368,10 @@ async function run() {
       const p = await context.newPage();
       p.setDefaultTimeout(5500);
       const errors: string[] = [];
+      let browserReads=0;
+      p.on("request",request=>{
+        if(request.url().endsWith("/rpc/study_workspace") && request.postDataJSON()?.op==="read")browserReads++;
+      });
       p.on("pageerror", (e) => errors.push(e.message));
       const click = (name: string) =>
         p.getByRole("button", { name, exact: true }).click();
@@ -460,7 +464,11 @@ async function run() {
         await p.locator("select[name=stage]").selectOption({ index: 1 });
         await click("儲存研究背景");
         await p.getByText("已儲存", { exact: true }).first().waitFor();
+        const readsBeforeEntry=browserReads;
         await go("/dashboard?view=projects");
+        assert.equal(browserReads,readsBeforeEntry,"SSR project entry must not repeat its workspace read in the browser");
+        await p.getByRole("heading",{name:"My Project",exact:true}).waitFor();
+        console.log("PASS direct student project entry");
         await p.locator("input[name=title]:visible").first().fill("實驗組比較");
         await click("建立專案");
         await p.getByText("Meeting 與會議待辦").click();
@@ -599,6 +607,9 @@ async function run() {
           .locator("textarea")
           .waitFor();
         console.log("PASS diagnosis and recommendation");
+        await go("/dashboard/course");
+        await p.getByRole("link",{name:/查看課程與候補資訊/}).waitFor();
+        assert.equal(await p.locator("video").count(),0);
         await go("/dashboard/guide");
         await p.getByRole("link",{name:"← 回工作台"}).waitFor();
         await p.getByRole("link",{name:/閱讀免費教材/}).click();

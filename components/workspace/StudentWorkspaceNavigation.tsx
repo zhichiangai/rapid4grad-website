@@ -1,8 +1,8 @@
 "use client";
 
-import {usePathname,useSearchParams} from "next/navigation";
+import {usePathname,useSearchParams,useRouter} from "next/navigation";
 import Link from "@/components/NavigationLink";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StudentSignOutButton } from "@/components/workspace/StudentSignOutButton";
 
 export const studentWorkspaceGroups = [
@@ -44,6 +44,25 @@ export function StudentWorkspaceNavigation({ isAdmin, previewMode = false, activ
   const view=useSearchParams().get("view");
   const current=activeHref??(view?path+"?view="+view:path);
   const [menuOpen, setMenuOpen] = useState(false);
+  const router=useRouter();
+  const warmed=useRef(new Set<string>());
+  useEffect(()=>{
+    if(previewMode || isAdmin || document.visibilityState!=="visible") return;
+    const network=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(network?.saveData || network?.effectiveType?.includes("2g")) return;
+    // Only five read-only student destinations. Never warm a player, media URL,
+    // account mutation or admin route. No periodic or on-invalidation retry.
+    const candidates=path.startsWith("/dashboard")
+      ? studentWorkspaceGroups[0].links
+      : studentWorkspaceGroups[0].links.slice(0,1);
+    const timers=candidates.filter(({href})=>href!==current && !warmed.current.has(href))
+      .map(({href},index)=>setTimeout(()=>{
+        if(document.visibilityState!=="visible" || warmed.current.has(href))return;
+        warmed.current.add(href);
+        router.prefetch(href);
+      },menuOpen ? 0 : 60 + index*110));
+    return ()=>timers.forEach(clearTimeout);
+  },[router,path,current,menuOpen,previewMode,isAdmin]);
   useEffect(() => {
     if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -64,7 +83,7 @@ export function StudentWorkspaceNavigation({ isAdmin, previewMode = false, activ
     return previewMode ? (
       <button type="button" key={href} onClick={() => onPreviewNavigate?.(link.href)} aria-current={activeHref === link.href ? "page" : undefined} className={`${className} w-full text-left`}>{label}</button>
     ) : (
-      <Link key={href} href={href} onClick={e=>{setMenuOpen(false);e.currentTarget.closest("details")?.removeAttribute("open")}} aria-current={active ? "page" : undefined} className={className}>{label}</Link>
+      <Link key={href} href={href} prefetch={false} onClick={e=>{setMenuOpen(false);e.currentTarget.closest("details")?.removeAttribute("open")}} aria-current={active ? "page" : undefined} className={className}>{label}</Link>
     );
   };
   const groups = studentWorkspaceGroups.map((group) => ({

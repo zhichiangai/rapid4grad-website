@@ -30,9 +30,9 @@ function StudentView(){
  const params=useSearchParams();
  const view=params.get("view");
  const {isAdmin}=useStudentWorkspaceCapabilities();
- if(isAdmin)return <section className="p-3"><p className="text-center text-sm text-cyan-200">管理員體驗 · 專案與會議只在本頁籤暫存，重新整理即清除，不會寄信。</p><ResearchDesk key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"} preview/></section>;
+ if(isAdmin)return <section className="p-3"><p className="text-center text-sm text-cyan-200">管理員體驗 · 專案與會議只在本頁籤暫存，重新整理即清除，不會寄信。</p><ResearchDesk initialProject={params.get("project")??""} key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"} preview/></section>;
  if(view==="progress")return <ProgressOverview/>;
- return <ResearchDesk key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"}/>;
+ return <ResearchDesk initialProject={params.get("project")??""} key={params.toString()} view={view&&["projects","settings","papers"].includes(view)?view:"home"}/>;
 }
 function ProgressOverview() {
   const [leadSummary, setLeadSummary] = useState<StudentLeadSummary | null>(

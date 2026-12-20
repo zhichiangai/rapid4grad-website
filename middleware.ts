@@ -12,6 +12,13 @@ function isAdminPath(pathname: string) {
 
 export async function middleware(request: NextRequest) {
   assertEnvironmentSafety();
+  // Route hint only. All authorization stays in middleware and the server guards.
+  request.headers.delete("x-rapid-desk-entry");
+  if(request.method==="GET" && request.nextUrl.pathname==="/dashboard"
+    && ["","projects"].includes(request.nextUrl.searchParams.get("view")??"")
+    && !request.headers.has("rsc")) {
+    request.headers.set("x-rapid-desk-entry","1");
+  }
   const start = performance.now();
   let supabaseResponse = NextResponse.next({
     request,
