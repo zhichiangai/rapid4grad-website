@@ -430,7 +430,7 @@ import {useStudentWorkspaceCapabilities} from "./StudentWorkspaceCapabilitiesCon
 export default function ResearchDesk({ view, preview=false }: { view: string;preview?:boolean }) {
   const router=useRouter();
   const [slow, setSlow] = useState(false);
-  const {demo,setDemo,deskCache}=useStudentWorkspaceCapabilities();
+  const {demo,setDemo,deskCache,updateProjects}=useStudentWorkspaceCapabilities();
   const [cached]=useState(()=> !preview && (view==="home" || view==="projects") && deskCache?.current &&
     Date.now()-deskCache.current.at < 15000 ? deskCache.current.data : null);
   const [studentData, setData] = useState<Workspace | null>(cached);
@@ -476,6 +476,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
         performance.measure("rapid.workspace.read", { start: started });
       }
       if(deskCache) deskCache.current={data:next,at:Date.now()};
+      updateProjects?.({projects:next.projects,at:Date.now()});
       setData(next);
       if(op==="meeting" || op==="project")router.refresh();
       if (op !== "read") {
@@ -496,7 +497,7 @@ export default function ResearchDesk({ view, preview=false }: { view: string;pre
     } finally {
       setBusy(false);
     }
-  }, [preview,demo,setDemo,router,deskCache]);
+  }, [preview,demo,setDemo,router,deskCache,updateProjects]);
   useEffect(() => {
     if (preview || cached) return;
     const timer = setTimeout(() => setSlow(true), 1500);

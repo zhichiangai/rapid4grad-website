@@ -535,6 +535,7 @@ async function run() {
         await width();
         await p.getByRole("link",{name:/所有 Meeting/}).first().click();
         await p.locator("article").filter({hasText:"私人研究紀錄"}).first().waitFor();
+        await p.getByRole("combobox",{name:"研究專案"}).waitFor();
         await click("調整時間");
         await p.getByRole("button",{name:"確認改期"}).waitFor();
         await click("取消修改");
@@ -547,7 +548,16 @@ async function run() {
         await p.getByText("✓ 已補登至 Meeting 歷史").waitFor();
         await p.locator("article").filter({hasText:"測試補登"}).getByText("實驗組比較",{exact:true}).waitFor();
         await click("安排下次 Meeting");
-        console.log("PASS student project meeting visible after navigation and reschedule controls");
+        await go("/dashboard?view=projects");
+        await click("封存專案");
+        await p.getByText("進行中 0 / 1",{exact:true}).waitFor();
+        await p.getByLabel("查看封存").check();
+        await click("重新啟用");
+        await p.getByText("已重新啟用，現在可以繼續編輯專案。").waitFor();
+        assert.equal(await p.getByLabel("查看封存").isChecked(),false);
+        await p.getByRole("link",{name:/所有 Meeting/}).click();
+        await p.getByRole("combobox",{name:"研究專案"}).selectOption({label:"實驗組比較"});
+        console.log("PASS project reactivation, Meeting selector, historical record and reschedule controls");
         await go("/dashboard?view=papers");
         await p.getByText("＋ 新增投稿").click();
         await p.locator("input[name=title]:visible").first().fill("測試投稿");
