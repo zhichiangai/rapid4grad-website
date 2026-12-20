@@ -2,7 +2,7 @@
 
 import {usePathname,useSearchParams,useRouter} from "next/navigation";
 import Link from "@/components/NavigationLink";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { StudentSignOutButton } from "@/components/workspace/StudentSignOutButton";
 
 export const studentWorkspaceGroups = [
@@ -43,11 +43,9 @@ export function StudentWorkspaceNavigation({ isAdmin, previewMode = false, activ
   const path=usePathname();
   const view=useSearchParams().get("view");
   const current=activeHref??(view?path+"?view="+view:path);
-  const [menuOpen, setMenuOpen] = useState(false);
   const disclosure=useRef<HTMLDetailsElement>(null);
   function closeMenu(){
     if(disclosure.current) disclosure.current.open=false;
-    setMenuOpen(false);
   }
   const router=useRouter();
   const warmed=useRef(new Set<string>());
@@ -58,23 +56,26 @@ export function StudentWorkspaceNavigation({ isAdmin, previewMode = false, activ
     // Only five read-only student destinations. Never warm a player, media URL,
     // account mutation or admin route. No periodic or on-invalidation retry.
     const [projects, meeting, ...others]=studentWorkspaceGroups[0].links;
-    const candidates=path.startsWith("/dashboard") ? [meeting,projects,...others] : [meeting,projects];
+    if(current!==meeting.href && !warmed.current.has(meeting.href)){
+      warmed.current.add(meeting.href);
+      router.prefetch(meeting.href);
+    }
+    const candidates=path.startsWith("/dashboard") ? [projects,...others] : [projects];
     const timers=candidates.filter(({href})=>href!==current && !warmed.current.has(href))
       .map(({href},index)=>setTimeout(()=>{
         if(document.visibilityState!=="visible" || warmed.current.has(href))return;
         warmed.current.add(href);
         router.prefetch(href);
-      },menuOpen || href===meeting.href ? 0 : 60 + index*110));
+      },180 + index*120));
     return ()=>timers.forEach(clearTimeout);
-  },[router,path,current,menuOpen,previewMode,isAdmin]);
+  },[router,path,current,previewMode,isAdmin]);
   useEffect(() => {
-    if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { closeMenu(); disclosure.current?.querySelector("summary")?.focus(); }
+      if (event.key === "Escape" && disclosure.current?.open) { closeMenu(); disclosure.current?.querySelector("summary")?.focus(); }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
+  }, []);
   const navigate = (href: StudentWorkspaceHref) => {
     onPreviewNavigate?.(href);
     closeMenu();
@@ -101,7 +102,7 @@ export function StudentWorkspaceNavigation({ isAdmin, previewMode = false, activ
     <header className="relative z-30 border-b border-white/10 bg-slate-950/95 px-4 py-4 backdrop-blur">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4">
         {previewMode ? <button type="button" onClick={() => navigate("/dashboard")} className="font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">RAPID4GRAD</button> : <Link prefetch={true} href="/dashboard" className="font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">RAPID4GRAD</Link>}
-        <details ref={disclosure} suppressHydrationWarning className="peer group md:hidden" onToggle={e=>setMenuOpen(e.currentTarget.open)}>
+        <details ref={disclosure} suppressHydrationWarning className="peer group md:hidden">
           <summary role="button" aria-controls="student-workspace-menu" className="cursor-pointer list-none rounded-xl border border-white/10 px-3 py-2 text-sm text-slate-200 focus-visible:ring-2 focus-visible:ring-cyan-300">
             <span className="group-open:hidden">選單</span><span className="hidden group-open:inline">關閉選單</span>
           </summary>

@@ -615,6 +615,10 @@ async function run() {
         await p.getByRole("link",{name:/閱讀免費教材/}).click();
         await p.waitForURL("**/dashboard/guide/resources");
         await p.locator("nav#student-workspace-menu").waitFor({state:"attached"});
+        await p.setViewportSize({width:375,height:812});
+        await click("選單");
+        await p.getByRole("button",{name:"關閉選單"}).press("Escape");
+        await p.locator("nav#student-workspace-menu").waitFor({state:"hidden"});
         const early = await context.newPage();
         try {
           early.setDefaultTimeout(5500);
