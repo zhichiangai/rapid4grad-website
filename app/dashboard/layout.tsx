@@ -1,3 +1,4 @@
+import { EntryTiming } from "@/components/workspace/EntryTiming";
 import { createV2Client } from "@/lib/supabase/server";
 import { headers } from "next/headers";
 import type { Workspace } from "@/components/workspace/ResearchDesk";
@@ -15,10 +16,17 @@ export default async function DashboardLayout({
   // Both RPCs use only the current session (auth.uid). Never expose either
   // result until the server guard has independently verified the active role.
   const directDesk=(await headers()).get("x-rapid-desk-entry")==="1";
+  const started=performance.now();
+  const server:Record<string,number>={};
+  const timed=async <T,>(name:string,work:PromiseLike<T>)=>{
+    const data=await work;
+    server[name]=performance.now()-started;
+    return data;
+  };
   const [context, capabilities, snapshot] = await Promise.all([
-    requireStudentWorkspace("/dashboard"),
-    createV2Client().then(resolveStudentCapabilities),
-    directDesk ? createV2Client().then(client=>client.rpc("study_workspace",{op:"read",item:{}})) : null,
+    timed("identity",requireStudentWorkspace("/dashboard")),
+    timed("balance",createV2Client().then(resolveStudentCapabilities)),
+    directDesk ? timed("desk",createV2Client().then(client=>client.rpc("study_workspace",{op:"read",item:{}}))) : null,
   ]);
   const initialDesk = context.profile.role==="student" && snapshot && !snapshot.error && snapshot.data
     ? snapshot.data as unknown as Workspace : null;
@@ -27,6 +35,7 @@ export default async function DashboardLayout({
     <StudentWorkspaceCapabilitiesProvider key={context.user.id} initialDesk={initialDesk} value={{ isAdmin:context.profile.role==="admin", canUsePdfAudit: capabilities.canUsePdfAudit }}>
       <div className="min-h-screen bg-slate-950 text-white">
         <Suspense fallback={null}><StudentWorkspaceNavigation isAdmin={context.profile.role==="admin"} capabilities={capabilities} /></Suspense>
+        <EntryTiming server={server}/>
         {children}
       </div>
     </StudentWorkspaceCapabilitiesProvider>
