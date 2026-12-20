@@ -108,5 +108,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // Run both Supabase checks in the project's function region alongside SSR.
+  runtime: "nodejs",
   matcher: ["/dashboard/:path*", "/admin/:path*"],
 };
